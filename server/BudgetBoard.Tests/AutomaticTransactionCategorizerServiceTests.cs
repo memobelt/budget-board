@@ -1,4 +1,4 @@
-using BudgetBoard.Database.Interfaces;
+﻿using BudgetBoard.Database.Interfaces;
 using BudgetBoard.Database.Models;
 using BudgetBoard.Service;
 using BudgetBoard.Service.Helpers;
@@ -273,6 +273,29 @@ public class AutomaticTransactionCategorizerServiceTests
         transaction.Category.Should().Be("Original");
         transaction.Subcategory.Should().Be("Existing");
         store.ReadCallCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AutoCategorizeTransactionAsync_WhenModelCannotBeLoaded_LeavesTransactionUnchangedWithoutThrowing()
+    {
+        var helper = new TestHelper();
+        AddUserSettings(helper, enabled: true, modelObjectId: 12);
+        var store = new FakeLargeObjectStore { ModelToRead = [1, 2, 3, 4, 5, 6, 7, 8] };
+        var service = CreateService(helper, store);
+        var transaction = CreateTransaction(
+            CreateAccountForPrediction(),
+            "Merchant",
+            "Original",
+            subcategory: "Existing"
+        );
+
+        var act = async () =>
+            await service.AutoCategorizeTransactionAsync(helper.demoUser.Id, transaction);
+
+        await act.Should().NotThrowAsync();
+        transaction.Category.Should().Be("Original");
+        transaction.Subcategory.Should().Be("Existing");
+        store.ReadCallCount.Should().Be(1);
     }
 
     [Theory]

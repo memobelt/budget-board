@@ -76,6 +76,33 @@ public class AutomaticTransactionCategorizerService(
     public async Task AutoCategorizeTransactionAsync(Guid userGuid, Transaction transaction)
     {
         var userData = await GetCurrentUserAsync(userGuid);
+
+        // Categorization is a convenience. If the ML model can't be loaded or run (e.g. a
+        // runtime/assembly problem or a corrupt stored model), leave the transaction
+        // uncategorized rather than failing the import or sync that created it.
+        try
+        {
+            await PredictAndApplyCategoryAsync(userData, transaction);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "{LogMessage}",
+                logLocalizer[
+                    "AutoCategorizerPredictionErrorLog",
+                    transaction.MerchantName ?? string.Empty,
+                    ex.Message
+                ]
+            );
+        }
+    }
+
+    private async Task PredictAndApplyCategoryAsync(
+        ApplicationUser userData,
+        Transaction transaction
+    )
+    {
         var autoCategorizer =
             await AutomaticTransactionCategorizerHelper.CreateAutoCategorizerAsync(
                 largeObjectStore,
