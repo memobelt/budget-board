@@ -150,10 +150,9 @@ public class RecurringRuleService(
             return [];
         }
 
-        var rangeStart =
-            monthStart > today || monthStart.Month != today.Month || monthStart.Year != today.Year
-                ? monthStart
-                : today;
+        // Every charge due this month stays forecast, even once its due date has passed, until a
+        // matching transaction pays it.
+        var rangeStart = monthStart;
 
         var userData = await GetCurrentUserAsync(userGuid);
         var rules = userData

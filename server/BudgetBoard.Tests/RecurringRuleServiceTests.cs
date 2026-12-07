@@ -1570,6 +1570,29 @@ public class RecurringRuleServiceTests
     }
 
     [Fact]
+    public async Task ReadForecastAsync_ShouldKeepPastDueOccurrencesUntilTheyArePaid()
+    {
+        var helper = new TestHelper();
+        var account = AddAccount(helper);
+        var unpaidRule = AddRule(helper, account, merchantName: "Unpaid", amount: 100);
+        unpaidRule.StartDate = new DateOnly(2026, 8, 3);
+        var paidRule = AddRule(helper, account, amount: 100);
+        paidRule.StartDate = new DateOnly(2026, 8, 3);
+        AddTransaction(helper, account, new DateOnly(2026, 8, 5), 100);
+        await helper.UserDataContext.SaveChangesAsync();
+
+        var forecast = await CreateService(helper, new DateOnly(2026, 8, 20))
+            .ReadForecastAsync(helper.demoUser.Id, new DateOnly(2026, 8, 1));
+
+        forecast
+            .Should()
+            .ContainSingle(item =>
+                item.RuleID == unpaidRule.ID && item.Date == new DateOnly(2026, 8, 3)
+            );
+        forecast.Should().NotContain(item => item.RuleID == paidRule.ID);
+    }
+
+    [Fact]
     public async Task ReadForecastAsync_ShouldNotReconcileWithTransactionsFromAnotherAccountNameOrCategory()
     {
         var helper = new TestHelper();
