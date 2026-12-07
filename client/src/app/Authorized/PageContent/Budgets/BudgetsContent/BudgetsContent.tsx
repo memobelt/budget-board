@@ -84,11 +84,10 @@ const BudgetsContent = (props: BudgetsContentProps) => {
   );
   const summaryCategoryToTransactionsTotalMap =
     buildCategoryToTransactionsTotalMap(summaryTransactions);
-  const summaryForecastOccurrences = recurringForecastQueries.data.filter(
-    (occurrence) =>
-      isNotTransfer(occurrence) &&
-      dayjs(occurrence.date).isSameOrAfter(dayjs(), "day"),
-  );
+  // Every unpaid occurrence in the month counts, past due or not: the server
+  // drops an occurrence once a matching transaction pays it.
+  const summaryForecastOccurrences =
+    recurringForecastQueries.data.filter(isNotTransfer);
   const summaryCategoryToRecurringForecastTotalMap =
     buildCategoryToRecurringForecastTotalMap(summaryForecastOccurrences);
 
