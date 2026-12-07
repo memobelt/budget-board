@@ -13,6 +13,7 @@ import { getMonthToolcardStatus } from "~/helpers/monthToolcards";
 import { useTransactionsQuery } from "~/hooks/queries/useTransactionsQuery";
 import { withoutTransfers } from "~/helpers/budgets";
 import { useFlowsRollovers } from "~/hooks/useFlowsRollovers";
+import { useRecurringForecastQueries } from "~/hooks/queries/useRecurringForecastQueries";
 import { useLocale } from "~/providers/LocaleProvider/LocaleProvider";
 import { useTransactionCategories } from "~/providers/TransactionCategoryProvider/TransactionCategoryProvider";
 
@@ -60,6 +61,24 @@ const FlowsTab = (): React.ReactNode => {
     categories: allTransactionCategories,
   });
 
+  // Recurring transactions still expected, shown the way budgets show them.
+  // Only this month and later can have any left to expect.
+  const forecastMonths = React.useMemo(
+    () =>
+      chartMonths.filter((month) =>
+        dayjs(month).isSameOrAfter(dayjs(), "month"),
+      ),
+    [chartMonths, dayjs],
+  );
+  const recurringForecastQueries = useRecurringForecastQueries({
+    months: forecastMonths,
+  });
+  const expected = React.useMemo(
+    () =>
+      withoutTransfers(recurringForecastQueries.data, allTransactionCategories),
+    [recurringForecastQueries.data, allTransactionCategories],
+  );
+
   const timeToMonthlyTotalsMap = React.useMemo(
     () => buildTimeToMonthlyTotalsMap(selectedMonths, transactions),
     [selectedMonths, transactions],
@@ -97,7 +116,12 @@ const FlowsTab = (): React.ReactNode => {
         transactions={transactions}
         categories={allTransactionCategories}
         rollovers={rollovers}
-        isPending={transactionsQuery.isPending || rolloversPending}
+        expected={expected}
+        isPending={
+          transactionsQuery.isPending ||
+          rolloversPending ||
+          recurringForecastQueries.isPending
+        }
       />
     </Stack>
   );

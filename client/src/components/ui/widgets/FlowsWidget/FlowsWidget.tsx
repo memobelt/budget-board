@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import FlowsChart from "~/components/Charts/FlowsChart/FlowsChart";
 import { parseFlowsConfiguration } from "~/helpers/widgets";
 import { withoutTransfers } from "~/helpers/budgets";
+import { useRecurringForecastQuery } from "~/hooks/queries/useRecurringForecastQuery";
 import { useTransactionsQuery } from "~/hooks/queries/useTransactionsQuery";
 import { useFlowsRollovers } from "~/hooks/useFlowsRollovers";
 import { IWidgetSettingsResponse } from "~/models/widgetSettings";
@@ -69,6 +70,24 @@ const FlowsWidget = ({
     [transactionsQuery.data, allTransactionCategories],
   );
 
+  // Recurring transactions still expected this month, shown the way budgets
+  // show them. Earlier months have nothing left to expect.
+  const currentMonthDate = React.useMemo(
+    () => currentMonth.toDate(),
+    [currentMonth],
+  );
+  const recurringForecastQuery = useRecurringForecastQuery({
+    month: currentMonthDate,
+  });
+  const expected = React.useMemo(
+    () =>
+      withoutTransfers(
+        recurringForecastQuery.data ?? [],
+        allTransactionCategories,
+      ),
+    [recurringForecastQuery.data, allTransactionCategories],
+  );
+
   const { rollovers, isPending: rolloversPending } = useFlowsRollovers({
     enabled: configuration.showRollovers,
     months: selectedMonths,
@@ -76,7 +95,10 @@ const FlowsWidget = ({
   });
 
   const isPending =
-    transactionsQuery.isPending || categoriesPending || rolloversPending;
+    transactionsQuery.isPending ||
+    categoriesPending ||
+    rolloversPending ||
+    recurringForecastQuery.isPending;
 
   return (
     <>
@@ -98,6 +120,7 @@ const FlowsWidget = ({
               transactions={transactions}
               categories={allTransactionCategories}
               rollovers={rollovers}
+              expected={expected}
               height={480}
             />
           )}

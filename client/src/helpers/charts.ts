@@ -202,6 +202,8 @@ export interface FlowsChartNode {
   flowType?: FlowType;
   parentName?: string;
   transactionCount?: number;
+  /** The part of this node's flow that is still expected, not yet paid. */
+  expectedAmount?: number;
   [key: string]: unknown;
 }
 
@@ -211,6 +213,8 @@ export interface FlowsChartLink {
   value: number;
   transactionCount?: number;
   flowType?: FlowType;
+  /** True for the part of a flow that comes from expected transactions. */
+  isExpected?: boolean;
   [key: string]: unknown;
 }
 
@@ -228,6 +232,13 @@ export interface FlowsRolloverItem {
   amount: number;
 }
 
+/** A recurring transaction still expected in the charted period. */
+export interface FlowsExpectedItem {
+  amount: number;
+  category: string | null;
+  subcategory: string | null;
+}
+
 interface FlowsChartLabels {
   cashAvailable: string;
   rollover: string;
@@ -242,12 +253,15 @@ interface FlowsChartLabels {
 /**
  * Builds an aggregated income-to-expense flow for the selected transactions.
  * The cash node is an accounting bridge and does not imply direct funding provenance.
+ * Expected transactions are added to their categories as separate links marked
+ * isExpected, the way budgets add them as a separate projected section.
  */
 export const buildFlowsChartData = (
   transactions: ITransaction[],
   categories: ICategory[],
   labels: FlowsChartLabels,
   rollovers: FlowsRolloverItem[] = [],
+  expected: FlowsExpectedItem[] = [],
 ): FlowsChartData => {
   const nodeNames: string[] = [];
   const nodeIndexes = new Map<string, number>();
@@ -259,13 +273,19 @@ export const buildFlowsChartData = (
       value: number;
       transactionCount: number;
       flowType?: FlowType;
+      isExpected: boolean;
     }
   >();
   const nodeLayers = new Map<string, number>();
   const nodeGroups = new Map<string, string>();
   const nodeMetadata = new Map<
     string,
-    { flowType?: FlowType; parentName?: string; transactionCount?: number }
+    {
+      flowType?: FlowType;
+      parentName?: string;
+      transactionCount?: number;
+      expectedAmount?: number;
+    }
   >();
   const transferCategoryName =
     categories.find(
@@ -282,6 +302,7 @@ export const buildFlowsChartData = (
       parentName: string;
       leafNets: Map<string, number>;
       leafCounts: Map<string, number>;
+      leafExpected: Map<string, number>;
     }
   >();
 
@@ -299,6 +320,7 @@ export const buildFlowsChartData = (
     value: number,
     transactionCount = 0,
     flowType?: FlowType,
+    isExpected = false,
   ) => {
     if (source === target || value <= 0) {
       return;
@@ -306,13 +328,20 @@ export const buildFlowsChartData = (
 
     addNode(source);
     addNode(target);
-    const key = `${source}\u0000${target}`;
+    const key = `${source}\u0000${target}\u0000${isExpected ? "expected" : "actual"}`;
     const existing = links.get(key);
     if (existing) {
       existing.value += value;
       existing.transactionCount += transactionCount;
     } else {
-      links.set(key, { source, target, value, transactionCount, flowType });
+      links.set(key, {
+        source,
+        target,
+        value,
+        transactionCount,
+        flowType,
+        isExpected,
+      });
     }
   };
 
@@ -324,6 +353,7 @@ export const buildFlowsChartData = (
       flowType?: FlowType;
       parentName?: string;
       transactionCount?: number;
+      expectedAmount?: number;
     },
   ) => {
     addNode(name);
@@ -335,25 +365,42 @@ export const buildFlowsChartData = (
         metadata.transactionCount !== undefined
           ? (existing.transactionCount ?? 0) + metadata.transactionCount
           : existing.transactionCount;
+      const expectedAmount =
+        metadata.expectedAmount !== undefined
+          ? (existing.expectedAmount ?? 0) + metadata.expectedAmount
+          : existing.expectedAmount;
 
-      nodeMetadata.set(name, { ...existing, ...metadata, transactionCount });
+      nodeMetadata.set(name, {
+        ...existing,
+        ...metadata,
+        transactionCount,
+        expectedAmount,
+      });
     }
   };
 
-  transactions.forEach((transaction) => {
-    if (
-      transaction.deleted !== null ||
-      areStringsEqual(transaction.category ?? "", hiddenTransactionCategory)
-    ) {
-      return;
-    }
+  const getCategoryFlow = (parentName: string) => {
+    const categoryFlow = categoryFlowNets.get(parentName) ?? {
+      parentName,
+      leafNets: new Map<string, number>(),
+      leafCounts: new Map<string, number>(),
+      leafExpected: new Map<string, number>(),
+    };
+    categoryFlowNets.set(parentName, categoryFlow);
+    return categoryFlow;
+  };
 
+  // Resolves the names a transaction or expected transaction is charted under.
+  const resolveFlowNames = (
+    category: string | null,
+    subcategory: string | null,
+  ) => {
     const rawCategoryName = getFormattedCategoryValue(
-      transaction.category ?? "",
+      category ?? "",
       categories,
     );
-    const rawSubcategoryName = transaction.subcategory
-      ? getFormattedCategoryValue(transaction.subcategory, categories)
+    const rawSubcategoryName = subcategory
+      ? getFormattedCategoryValue(subcategory, categories)
       : rawCategoryName;
     const rawParentName =
       getParentCategory(rawCategoryName, categories) || rawCategoryName;
@@ -382,6 +429,25 @@ export const buildFlowsChartData = (
         getParentCategory(rawSubcategoryName, categories),
         transferCategoryName,
       );
+    const leafName = subcategory
+      ? subcategoryName
+      : rawCategoryName === rawParentName
+        ? `${categoryName} (${labels.total})`
+        : categoryName;
+
+    return { categoryName, subcategoryName, parentName, isTransfer, leafName };
+  };
+
+  transactions.forEach((transaction) => {
+    if (
+      transaction.deleted !== null ||
+      areStringsEqual(transaction.category ?? "", hiddenTransactionCategory)
+    ) {
+      return;
+    }
+
+    const { categoryName, subcategoryName, parentName, isTransfer, leafName } =
+      resolveFlowNames(transaction.category, transaction.subcategory);
 
     if (isTransfer) {
       const transferChildName = transaction.subcategory
@@ -397,20 +463,11 @@ export const buildFlowsChartData = (
       );
       return;
     }
-    const leafName = transaction.subcategory
-      ? subcategoryName
-      : rawCategoryName === rawParentName
-        ? `${categoryName} (${labels.total})`
-        : categoryName;
     if (transaction.amount === 0) {
       return;
     }
 
-    const categoryFlow = categoryFlowNets.get(parentName) ?? {
-      parentName,
-      leafNets: new Map<string, number>(),
-      leafCounts: new Map<string, number>(),
-    };
+    const categoryFlow = getCategoryFlow(parentName);
     categoryFlow.leafNets.set(
       leafName,
       (categoryFlow.leafNets.get(leafName) ?? 0) + transaction.amount,
@@ -419,99 +476,184 @@ export const buildFlowsChartData = (
       leafName,
       (categoryFlow.leafCounts.get(leafName) ?? 0) + 1,
     );
-    categoryFlowNets.set(parentName, categoryFlow);
   });
 
-  categoryFlowNets.forEach(({ parentName, leafNets, leafCounts }) => {
-    const positiveChildren = [...leafNets.entries()].filter(
-      ([, net]) => net > 0,
-    );
-    const negativeChildren = [...leafNets.entries()].filter(
-      ([, net]) => net < 0,
-    );
-
-    if (positiveChildren.length > 0) {
-      const branchName =
-        negativeChildren.length > 0
-          ? `${parentName} (${labels.income})`
-          : parentName;
-      const branchTotal = positiveChildren.reduce(
-        (total, [, net]) => total + net,
-        0,
-      );
-      const branchTransactionCount = positiveChildren.reduce(
-        (total, [leafName]) => total + (leafCounts.get(leafName) ?? 0),
-        0,
-      );
-
-      incomeTotal += branchTotal;
-      markNode(branchName, 1, undefined, {
-        flowType: "income",
-        transactionCount: branchTransactionCount,
-      });
-      markNode(labels.cashAvailable, 2);
-      positiveChildren.forEach(([leafName, net]) => {
-        const transactionCount = leafCounts.get(leafName) ?? 0;
-        markNode(leafName, 0, branchName, {
-          flowType: "income",
-          parentName: branchName,
-          transactionCount,
-        });
-        addLink(leafName, branchName, net, transactionCount, "income");
-      });
-      addLink(
-        branchName,
-        labels.cashAvailable,
-        branchTotal,
-        branchTransactionCount,
-        "income",
-      );
+  // Expected transactions join the category they will be filed under. Transfers
+  // are left out, as they only move money between accounts.
+  expected.forEach((item) => {
+    if (
+      item.amount === 0 ||
+      areStringsEqual(item.category ?? "", hiddenTransactionCategory)
+    ) {
+      return;
     }
 
-    if (negativeChildren.length > 0) {
-      const branchName =
-        positiveChildren.length > 0
-          ? `${parentName} (${labels.expense})`
-          : parentName;
-      const branchTotal = negativeChildren.reduce(
-        (total, [, net]) => total + Math.abs(net),
-        0,
-      );
-      const branchTransactionCount = negativeChildren.reduce(
-        (total, [leafName]) => total + (leafCounts.get(leafName) ?? 0),
-        0,
-      );
+    const { parentName, isTransfer, leafName } = resolveFlowNames(
+      item.category,
+      item.subcategory,
+    );
+    if (isTransfer) {
+      return;
+    }
 
-      expenseTotal += branchTotal;
-      markNode(labels.cashAvailable, 2);
-      markNode(branchName, 3, undefined, {
-        flowType: "expense",
-        transactionCount: branchTransactionCount,
-      });
-      negativeChildren.forEach(([leafName, net]) => {
-        const transactionCount = leafCounts.get(leafName) ?? 0;
-        markNode(leafName, 4, branchName, {
-          flowType: "expense",
-          parentName: branchName,
-          transactionCount,
+    const categoryFlow = getCategoryFlow(parentName);
+    categoryFlow.leafExpected.set(
+      leafName,
+      (categoryFlow.leafExpected.get(leafName) ?? 0) + item.amount,
+    );
+  });
+
+  categoryFlowNets.forEach(({ leafNets, leafCounts, leafExpected }) => {
+    leafExpected.forEach((_, leafName) => {
+      if (!leafNets.has(leafName)) {
+        leafNets.set(leafName, 0);
+      }
+    });
+    leafNets.forEach((_, leafName) => {
+      if (!leafCounts.has(leafName)) {
+        leafCounts.set(leafName, 0);
+      }
+    });
+  });
+
+  // A leaf's flow is its paid net plus what is still expected, as a budget's
+  // projected amount is. The expected part is the share of that flow that
+  // comes from expected transactions going the same way.
+  const splitLeafFlow = (actual: number, expectedAmount: number) => {
+    const total = actual + expectedAmount;
+    const expectedPart =
+      Math.sign(expectedAmount) === Math.sign(total)
+        ? Math.min(Math.abs(expectedAmount), Math.abs(total))
+        : 0;
+    return {
+      total,
+      actualPart: Math.abs(total) - expectedPart,
+      expectedPart,
+    };
+  };
+
+  categoryFlowNets.forEach(
+    ({ parentName, leafNets, leafCounts, leafExpected }) => {
+      const leafFlows = [...leafNets.entries()].map(([leafName, net]) => ({
+        leafName,
+        ...splitLeafFlow(net, leafExpected.get(leafName) ?? 0),
+      }));
+      const positiveChildren = leafFlows.filter(({ total }) => total > 0);
+      const negativeChildren = leafFlows.filter(({ total }) => total < 0);
+
+      if (positiveChildren.length > 0) {
+        const branchName =
+          negativeChildren.length > 0
+            ? `${parentName} (${labels.income})`
+            : parentName;
+        const branchActual = positiveChildren.reduce(
+          (total, { actualPart }) => total + actualPart,
+          0,
+        );
+        const branchExpected = positiveChildren.reduce(
+          (total, { expectedPart }) => total + expectedPart,
+          0,
+        );
+        const branchTransactionCount = positiveChildren.reduce(
+          (total, { leafName }) => total + (leafCounts.get(leafName) ?? 0),
+          0,
+        );
+
+        incomeTotal += branchActual + branchExpected;
+        markNode(branchName, 1, undefined, {
+          flowType: "income",
+          transactionCount: branchTransactionCount,
+          expectedAmount: branchExpected,
+        });
+        markNode(labels.cashAvailable, 2);
+        positiveChildren.forEach(({ leafName, actualPart, expectedPart }) => {
+          const transactionCount = leafCounts.get(leafName) ?? 0;
+          markNode(leafName, 0, branchName, {
+            flowType: "income",
+            parentName: branchName,
+            transactionCount,
+            expectedAmount: expectedPart,
+          });
+          addLink(leafName, branchName, actualPart, transactionCount, "income");
+          addLink(leafName, branchName, expectedPart, 0, "income", true);
         });
         addLink(
           branchName,
-          leafName,
-          Math.abs(net),
-          transactionCount,
+          labels.cashAvailable,
+          branchActual,
+          branchTransactionCount,
+          "income",
+        );
+        addLink(
+          branchName,
+          labels.cashAvailable,
+          branchExpected,
+          0,
+          "income",
+          true,
+        );
+      }
+
+      if (negativeChildren.length > 0) {
+        const branchName =
+          positiveChildren.length > 0
+            ? `${parentName} (${labels.expense})`
+            : parentName;
+        const branchActual = negativeChildren.reduce(
+          (total, { actualPart }) => total + actualPart,
+          0,
+        );
+        const branchExpected = negativeChildren.reduce(
+          (total, { expectedPart }) => total + expectedPart,
+          0,
+        );
+        const branchTransactionCount = negativeChildren.reduce(
+          (total, { leafName }) => total + (leafCounts.get(leafName) ?? 0),
+          0,
+        );
+
+        expenseTotal += branchActual + branchExpected;
+        markNode(labels.cashAvailable, 2);
+        markNode(branchName, 3, undefined, {
+          flowType: "expense",
+          transactionCount: branchTransactionCount,
+          expectedAmount: branchExpected,
+        });
+        negativeChildren.forEach(({ leafName, actualPart, expectedPart }) => {
+          const transactionCount = leafCounts.get(leafName) ?? 0;
+          markNode(leafName, 4, branchName, {
+            flowType: "expense",
+            parentName: branchName,
+            transactionCount,
+            expectedAmount: expectedPart,
+          });
+          addLink(
+            branchName,
+            leafName,
+            actualPart,
+            transactionCount,
+            "expense",
+          );
+          addLink(branchName, leafName, expectedPart, 0, "expense", true);
+        });
+        addLink(
+          labels.cashAvailable,
+          branchName,
+          branchActual,
+          branchTransactionCount,
           "expense",
         );
-      });
-      addLink(
-        labels.cashAvailable,
-        branchName,
-        branchTotal,
-        branchTransactionCount,
-        "expense",
-      );
-    }
-  });
+        addLink(
+          labels.cashAvailable,
+          branchName,
+          branchExpected,
+          0,
+          "expense",
+          true,
+        );
+      }
+    },
+  );
 
   const transferIncomeParent = `${transferCategoryName} (${labels.income})`;
   const transferExpenseParent = `${transferCategoryName} (${labels.expense})`;
@@ -705,6 +847,7 @@ export const buildFlowsChartData = (
       value: link.value,
       transactionCount: link.transactionCount,
       flowType: link.flowType,
+      ...(link.isExpected ? { isExpected: true } : {}),
     })),
     totalIncome: incomeTotal,
     totalSpending: expenseTotal,

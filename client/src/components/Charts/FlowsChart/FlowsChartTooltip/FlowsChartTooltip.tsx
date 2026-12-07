@@ -20,6 +20,7 @@ interface FlowsChartTooltipProps {
     expense: string;
     surplus: string;
     deficit: string;
+    projected: string;
   };
 }
 
@@ -60,6 +61,7 @@ const FlowsChartTooltip = ({
   const source = rawPayload?.source;
   const target = rawPayload?.target;
   const isLink = source !== undefined && target !== undefined;
+  const isExpectedLink = isLink && rawPayload?.isExpected === true;
   const value = Number(item.value ?? rawPayload?.value ?? 0);
 
   const getNodeName = (node: unknown) =>
@@ -78,7 +80,8 @@ const FlowsChartTooltip = ({
         return (
           linkSource === sourceName &&
           linkTarget === targetName &&
-          link.value === value
+          link.value === value &&
+          (link.isExpected === true) === isExpectedLink
         );
       })
     : undefined;
@@ -102,7 +105,14 @@ const FlowsChartTooltip = ({
             .reduce((total, link) => total + link.value, 0),
         )
       : 0;
-  const flowLabel = getFlowLabel(flowType, labels);
+  const baseFlowLabel = getFlowLabel(flowType, labels);
+  const flowLabel =
+    isExpectedLink && baseFlowLabel
+      ? `${baseFlowLabel} (${labels.projected})`
+      : isExpectedLink
+        ? labels.projected
+        : baseFlowLabel;
+  const expectedAmount = !isLink ? (node?.expectedAmount ?? 0) : 0;
   const percentageMetrics = [
     ...(flowType === "income"
       ? [
@@ -175,6 +185,11 @@ const FlowsChartTooltip = ({
           <BodyText tone="primary" fw={500} className={classes.amount}>
             {valueFormatter(value)}
           </BodyText>
+          {expectedAmount > 0 && (
+            <BodyText tone="secondary" size="sm">
+              {`${labels.projected}: ${valueFormatter(expectedAmount)}`}
+            </BodyText>
+          )}
         </Stack>
       </Card.Section>
       <Card.Section>

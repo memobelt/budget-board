@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import {
   buildFlowsChartData,
   chartColors,
+  FlowsExpectedItem,
   FlowsRolloverItem,
 } from "~/helpers/charts";
 import { useSensitiveAmountFormatter } from "~/hooks/useSensitiveAmountFormatter";
@@ -20,6 +21,8 @@ interface FlowsChartProps {
   categories: ICategory[];
   /** Rollover balances carried into the period, shown when given. */
   rollovers?: FlowsRolloverItem[];
+  /** Recurring transactions still expected, drawn striped like on budgets. */
+  expected?: FlowsExpectedItem[];
   isPending?: boolean;
   height?: number;
 }
@@ -30,6 +33,7 @@ const FlowsChart = (props: FlowsChartProps): React.ReactNode => {
   const [hoveredNodeIndex, setHoveredNodeIndex] = React.useState<number | null>(
     null,
   );
+  const expectedPatternId = `flows-expected-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   const chartData = React.useMemo(
     () =>
@@ -47,8 +51,9 @@ const FlowsChart = (props: FlowsChartProps): React.ReactNode => {
           uncategorized: t("uncategorized"),
         },
         props.rollovers,
+        props.expected,
       ),
-    [props.transactions, props.categories, props.rollovers, t],
+    [props.transactions, props.categories, props.rollovers, props.expected, t],
   );
 
   const valueFormatter = React.useCallback(
@@ -110,11 +115,16 @@ const FlowsChart = (props: FlowsChartProps): React.ReactNode => {
         });
     }
 
+    // Nodes can be joined by both a paid and an expected link, so highlight
+    // every link between each pair of nodes on the path.
     const result = new Set<number>();
     let currentNodeIndex = cashNodeIndex;
     while (previous.has(currentNodeIndex)) {
       const step = previous.get(currentNodeIndex)!;
-      result.add(step.linkIndex);
+      adjacentLinks
+        .get(currentNodeIndex)
+        ?.filter(({ nodeIndex }) => nodeIndex === step.nodeIndex)
+        .forEach(({ linkIndex }) => result.add(linkIndex));
       currentNodeIndex = step.nodeIndex;
     }
     return result;
@@ -135,11 +145,35 @@ const FlowsChart = (props: FlowsChartProps): React.ReactNode => {
       const isHighlighted =
         highlightedLinkIndexes === null ||
         highlightedLinkIndexes.has(linkProps.index);
-      const fill = "var(--chart-link-color)";
+      const isExpected = chartData.links[linkProps.index]?.isExpected === true;
+      const patternId = `${expectedPatternId}-${linkProps.index}`;
+      const fill = isExpected
+        ? `url(#${patternId})`
+        : "var(--chart-link-color)";
 
       return (
-        <path
-          d={`
+        <g>
+          {isExpected && (
+            <defs>
+              <pattern
+                id={patternId}
+                width={6}
+                height={6}
+                patternUnits="userSpaceOnUse"
+                patternTransform="rotate(45)"
+              >
+                <rect
+                  width={6}
+                  height={6}
+                  fill="var(--chart-link-color)"
+                  opacity={0.35}
+                />
+                <rect width={3} height={6} fill="var(--chart-link-color)" />
+              </pattern>
+            </defs>
+          )}
+          <path
+            d={`
             M${linkProps.sourceX},${linkProps.sourceY + linkProps.linkWidth / 2}
             C${linkProps.sourceControlX},${linkProps.sourceY + linkProps.linkWidth / 2}
               ${linkProps.targetControlX},${linkProps.targetY + linkProps.linkWidth / 2}
@@ -150,13 +184,14 @@ const FlowsChart = (props: FlowsChartProps): React.ReactNode => {
               ${linkProps.sourceX},${linkProps.sourceY - linkProps.linkWidth / 2}
             Z
           `}
-          fill={fill}
-          opacity={isHighlighted ? 0.65 : 0.08}
-          stroke="none"
-        />
+            fill={fill}
+            opacity={isHighlighted ? 0.65 : 0.08}
+            stroke="none"
+          />
+        </g>
       );
     },
-    [highlightedLinkIndexes],
+    [chartData.links, expectedPatternId, highlightedLinkIndexes],
   );
 
   if (props.isPending) {
@@ -204,6 +239,7 @@ const FlowsChart = (props: FlowsChartProps): React.ReactNode => {
               expense: t("expense"),
               surplus: t("surplus"),
               deficit: t("deficit"),
+              projected: t("projected"),
             }}
           />
         ),
