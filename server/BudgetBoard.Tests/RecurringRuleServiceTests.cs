@@ -1456,7 +1456,7 @@ public class RecurringRuleServiceTests
         var unmatchedRule = AddRule(helper, account, merchantName: "Expected");
         var unmatchedTransaction = new Transaction
         {
-            Amount = 100,
+            Amount = 90,
             Date = new DateOnly(2026, 8, 1),
             MerchantName = "Different",
             Category = unmatchedRule.Category,
@@ -1600,7 +1600,8 @@ public class RecurringRuleServiceTests
         var otherAccount = AddAccount(helper, "Other");
         var rule = AddRule(helper, account, amount: 100);
         AddTransaction(helper, otherAccount, new DateOnly(2026, 8, 2), 100);
-        var differentName = AddTransaction(helper, account, new DateOnly(2026, 8, 2), 100);
+        // A different name only reconciles at the exact same amount.
+        var differentName = AddTransaction(helper, account, new DateOnly(2026, 8, 2), 99);
         differentName.MerchantName = "Someone Else";
         var differentCategory = AddTransaction(helper, account, new DateOnly(2026, 8, 2), 100);
         differentCategory.Category = "Something Else";
@@ -1614,6 +1615,71 @@ public class RecurringRuleServiceTests
             .ReadForecastAsync(helper.demoUser.Id, new DateOnly(2026, 8, 1));
 
         forecast.Should().ContainSingle(item => item.RuleID == rule.ID);
+    }
+
+    [Fact]
+    public async Task ReadForecastAsync_ShouldReconcileARelabeledChargeWithTheExactAmount()
+    {
+        var helper = new TestHelper();
+        var account = AddAccount(helper);
+        var rule = AddRule(helper, account, merchantName: "Abc*crunch Fitness NY", amount: -24.98M);
+        var relabeled = AddTransaction(helper, account, new DateOnly(2026, 8, 2), -24.98M);
+        relabeled.MerchantName = "Abc*crunch Greenpoint Ny";
+        await helper.UserDataContext.SaveChangesAsync();
+
+        var forecast = await CreateService(helper, new DateOnly(2026, 8, 10))
+            .ReadForecastAsync(helper.demoUser.Id, new DateOnly(2026, 8, 1));
+
+        forecast.Should().NotContain(item => item.RuleID == rule.ID);
+    }
+
+    [Fact]
+    public async Task MatchTransactionAsync_ShouldMatchARelabeledChargeWithTheExactAmount()
+    {
+        var helper = new TestHelper();
+        var account = AddAccount(helper);
+        var rule = AddRule(helper, account, merchantName: "Abc*crunch Fitness NY", amount: -24.98M);
+        var transaction = new Transaction
+        {
+            Amount = -24.98M,
+            Date = new DateOnly(2026, 8, 2),
+            MerchantName = "Abc*crunch Greenpoint Ny",
+            Category = rule.Category,
+            Subcategory = rule.Subcategory,
+            Source = TransactionSource.Manual,
+            AccountID = account.ID,
+            Account = account,
+        };
+
+        await CreateService(helper, new DateOnly(2026, 8, 2))
+            .MatchTransactionAsync(helper.demoUser.Id, transaction);
+
+        transaction.RecurringRuleID.Should().Be(rule.ID);
+    }
+
+    [Fact]
+    public async Task MatchTransactionAsync_ShouldPreferTheRuleWithTheSameName()
+    {
+        var helper = new TestHelper();
+        var account = AddAccount(helper);
+        AddRule(helper, account, merchantName: "Other", amount: 100);
+        var namedRule = AddRule(helper, account, amount: 80);
+        var transaction = new Transaction
+        {
+            Amount = 100,
+            Date = new DateOnly(2026, 8, 2),
+            MerchantName = "Merchant",
+            Category = "Category",
+            Subcategory = "Subcategory",
+            Source = TransactionSource.Manual,
+            AccountID = account.ID,
+            Account = account,
+        };
+
+        await CreateService(helper, new DateOnly(2026, 8, 2))
+            .MatchTransactionAsync(helper.demoUser.Id, transaction);
+
+        transaction.RecurringRuleID.Should().Be(namedRule.ID);
     }
 
     #endregion

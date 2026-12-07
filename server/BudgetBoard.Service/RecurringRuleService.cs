@@ -177,15 +177,14 @@ public class RecurringRuleService(
             var amount = GetForecastAmount(rule);
 
             // A charge counts as paid by a transaction in the same month on the rule's account
-            // with the same name, category and subcategory, whatever its date or amount: either
-            // linked to the rule, or not linked to any rule. Each pays its nearest due date.
+            // with the same category and subcategory and either the same name (any amount) or
+            // the exact same amount (any name, since banks relabel charges): either linked to
+            // the rule, or not linked to any rule. Each pays its nearest due date.
             var unlinkedTransactions = (rule.Account?.Transactions ?? [])
                 .Where(transaction =>
                     transaction.RecurringRuleID is null
                     && transaction.Deleted is null
-                    && AreEqual(rule.MerchantName, transaction.MerchantName)
-                    && AreEqual(rule.Category, transaction.Category)
-                    && AreEqual(rule.Subcategory, transaction.Subcategory)
+                    && IsSameCharge(rule, transaction)
                     && IsWithinRange(transaction.Date, monthStart, monthEnd)
                 )
                 .ToList();
@@ -252,11 +251,19 @@ public class RecurringRuleService(
             .Where(rule => !IsExcludedBudgetCategory(rule.Category))
             .ToList();
 
-        // A rule on the same account with the same name, category and subcategory matches. When
-        // several do, the amount picks between them.
+        // A rule on the same account with the same category and subcategory matches when the
+        // name or the exact amount is the same. When several do, a matching name wins, then the
+        // amount picks between them.
         var matchingRules = rules
             .Where(rule => IsTransactionMatch(rule, transaction, responseLocalizer))
             .ToList();
+        if (matchingRules.Count > 1)
+        {
+            matchingRules = NarrowMatches(
+                matchingRules,
+                rule => AreEqual(rule.MerchantName, transaction.MerchantName)
+            );
+        }
         if (matchingRules.Count > 1)
         {
             matchingRules = NarrowMatches(
@@ -383,13 +390,8 @@ public class RecurringRuleService(
         IStringLocalizer<ResponseStrings> responseLocalizer
     )
     {
-        // The account is checked by the caller; the name, category and subcategory have to match.
-        // The amount may differ, e.g. a bill that varies.
-        if (
-            !AreEqual(rule.MerchantName, transaction.MerchantName)
-            || !AreEqual(rule.Category, transaction.Category)
-            || !AreEqual(rule.Subcategory, transaction.Subcategory)
-        )
+        // The account is checked by the caller.
+        if (!IsSameCharge(rule, transaction))
         {
             return false;
         }
@@ -565,6 +567,19 @@ public class RecurringRuleService(
 
         return Math.Abs(actual - expected) <= Math.Abs(expected) * MatchAmountTolerance;
     }
+
+    /// <summary>
+    /// The category and subcategory have to match, plus either the name (the amount may differ,
+    /// e.g. a bill that varies) or the exact amount (the name may differ, e.g. a bank that
+    /// relabels the same charge from one month to the next).
+    /// </summary>
+    private static bool IsSameCharge(RecurringRule rule, Transaction transaction) =>
+        AreEqual(rule.Category, transaction.Category)
+        && AreEqual(rule.Subcategory, transaction.Subcategory)
+        && (
+            AreEqual(rule.MerchantName, transaction.MerchantName)
+            || GetForecastAmount(rule) == transaction.Amount
+        );
 
     private static bool AreEqual(string? first, string? second) =>
         string.Equals(Normalize(first), Normalize(second), StringComparison.OrdinalIgnoreCase);
