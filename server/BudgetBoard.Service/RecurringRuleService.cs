@@ -19,6 +19,7 @@ public class RecurringRuleService(
 ) : IRecurringRuleService
 {
     private static readonly decimal MatchAmountTolerance = 0.2M;
+    private const int MinimumContainedNameLength = 3;
 
     public async Task CreateRecurringRuleAsync(
         Guid userGuid,
@@ -252,8 +253,8 @@ public class RecurringRuleService(
             .ToList();
 
         // A rule on the same account with the same category and subcategory matches when the
-        // name or the exact amount is the same. When several do, a matching name wins, then the
-        // amount picks between them.
+        // name matches or the amount is exactly the same. When several do, the same name wins,
+        // then a name the transaction's contains, then the amount picks between them.
         var matchingRules = rules
             .Where(rule => IsTransactionMatch(rule, transaction, responseLocalizer))
             .ToList();
@@ -262,6 +263,13 @@ public class RecurringRuleService(
             matchingRules = NarrowMatches(
                 matchingRules,
                 rule => AreEqual(rule.MerchantName, transaction.MerchantName)
+            );
+        }
+        if (matchingRules.Count > 1)
+        {
+            matchingRules = NarrowMatches(
+                matchingRules,
+                rule => IsNameMatch(rule.MerchantName, transaction.MerchantName)
             );
         }
         if (matchingRules.Count > 1)
@@ -577,9 +585,26 @@ public class RecurringRuleService(
         AreEqual(rule.Category, transaction.Category)
         && AreEqual(rule.Subcategory, transaction.Subcategory)
         && (
-            AreEqual(rule.MerchantName, transaction.MerchantName)
+            IsNameMatch(rule.MerchantName, transaction.MerchantName)
             || GetForecastAmount(rule) == transaction.Amount
         );
+
+    /// <summary>
+    /// The same name, or the rule's name found inside the transaction's, ignoring case, spaces
+    /// and punctuation: a rule named "ConEd" matches "Fsi*coned Bill Payment 800-752-6633 Ny".
+    /// A rule name shorter than three letters or digits has to match in full.
+    /// </summary>
+    private static bool IsNameMatch(string? ruleName, string? transactionName)
+    {
+        if (AreEqual(ruleName, transactionName))
+        {
+            return true;
+        }
+
+        var rulePart = Normalize(ruleName);
+        return rulePart.Length >= MinimumContainedNameLength
+            && Normalize(transactionName).Contains(rulePart, StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool AreEqual(string? first, string? second) =>
         string.Equals(Normalize(first), Normalize(second), StringComparison.OrdinalIgnoreCase);

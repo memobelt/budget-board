@@ -1658,6 +1658,48 @@ public class RecurringRuleServiceTests
     }
 
     [Fact]
+    public async Task ReadForecastAsync_ShouldReconcileATransactionWhoseNameContainsTheRuleName()
+    {
+        var helper = new TestHelper();
+        var account = AddAccount(helper);
+        var rule = AddRule(helper, account, merchantName: "coned", amount: -110);
+        var payment = AddTransaction(helper, account, new DateOnly(2026, 8, 9), -74.32M);
+        payment.MerchantName = "Fsi*coned Bill Payment 800-752-6633 Ny";
+        await helper.UserDataContext.SaveChangesAsync();
+
+        var forecast = await CreateService(helper, new DateOnly(2026, 8, 10))
+            .ReadForecastAsync(helper.demoUser.Id, new DateOnly(2026, 8, 1));
+
+        forecast.Should().NotContain(item => item.RuleID == rule.ID);
+    }
+
+    [Fact]
+    public async Task MatchTransactionAsync_ShouldMatchANameThatContainsTheRuleName()
+    {
+        var helper = new TestHelper();
+        var account = AddAccount(helper);
+        var rule = AddRule(helper, account, merchantName: "ConEd", amount: -110);
+        AddRule(helper, account, merchantName: "Co", amount: -50);
+        var transaction = new Transaction
+        {
+            Amount = -74.32M,
+            Date = new DateOnly(2026, 8, 9),
+            MerchantName = "Fsi*coned Bill Payment 800-752-6633 Ny",
+            Category = rule.Category,
+            Subcategory = rule.Subcategory,
+            Source = TransactionSource.Manual,
+            AccountID = account.ID,
+            Account = account,
+        };
+
+        await CreateService(helper, new DateOnly(2026, 8, 9))
+            .MatchTransactionAsync(helper.demoUser.Id, transaction);
+
+        // "Co" is too short to match inside another name.
+        transaction.RecurringRuleID.Should().Be(rule.ID);
+    }
+
+    [Fact]
     public async Task MatchTransactionAsync_ShouldPreferTheRuleWithTheSameName()
     {
         var helper = new TestHelper();
