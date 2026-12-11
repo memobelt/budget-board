@@ -79,15 +79,25 @@ const BudgetsContent = (props: BudgetsContentProps) => {
 
   const categoryTree = buildCategoriesTree(allTransactionCategories);
 
+  // The summary's actual amounts run through today. Transactions dated later
+  // (e.g. a payment entered ahead of time) count as projected instead, along
+  // with every unpaid recurring occurrence in the month, past due or not: the
+  // server drops an occurrence once a matching transaction pays it.
   const summaryTransactions = props.transactions.filter((transaction) =>
     dayjs(transaction.date).isSameOrBefore(dayjs(), "day"),
   );
+  const futureTransactions = props.transactions.filter((transaction) =>
+    dayjs(transaction.date).isAfter(dayjs(), "day"),
+  );
   const summaryCategoryToTransactionsTotalMap =
     buildCategoryToTransactionsTotalMap(summaryTransactions);
-  // Every unpaid occurrence in the month counts, past due or not: the server
-  // drops an occurrence once a matching transaction pays it.
-  const summaryForecastOccurrences =
-    recurringForecastQueries.data.filter(isNotTransfer);
+  const summaryForecastOccurrences: Pick<
+    IRecurringForecastOccurrence,
+    "category" | "subcategory" | "amount"
+  >[] = [
+    ...recurringForecastQueries.data.filter(isNotTransfer),
+    ...futureTransactions,
+  ];
   const summaryCategoryToRecurringForecastTotalMap =
     buildCategoryToRecurringForecastTotalMap(summaryForecastOccurrences);
 

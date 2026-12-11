@@ -305,7 +305,10 @@ const getRecurringOccurrence = (
 };
 
 export const buildCategoryToRecurringForecastTotalMap = (
-  occurrences: IRecurringForecastOccurrence[],
+  occurrences: Pick<
+    IRecurringForecastOccurrence,
+    "category" | "subcategory" | "amount"
+  >[],
 ): Map<string, number> => {
   const totals = new Map<string, number>();
 
