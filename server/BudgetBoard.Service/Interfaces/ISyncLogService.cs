@@ -21,4 +21,17 @@ public interface ISyncLogService
     /// <param name="syncLogId">The log's identifier, as returned by <see cref="ReadSyncLogsAsync"/>.</param>
     /// <returns>The sync log details.</returns>
     Task<ISyncLogDetailsResponse> ReadSyncLogAsync(Guid userGuid, string syncLogId);
+
+    /// <summary>
+    /// Permanently deletes everything the user can see in a single log.
+    /// </summary>
+    /// <param name="userGuid">The unique identifier of the user.</param>
+    /// <param name="syncLogId">The log's identifier, as returned by <see cref="ReadSyncLogsAsync"/>.</param>
+    Task DeleteSyncLogAsync(Guid userGuid, string syncLogId);
+
+    /// <summary>
+    /// Permanently deletes everything the user can see in all logs.
+    /// </summary>
+    /// <param name="userGuid">The unique identifier of the user.</param>
+    Task DeleteSyncLogsAsync(Guid userGuid);
 }

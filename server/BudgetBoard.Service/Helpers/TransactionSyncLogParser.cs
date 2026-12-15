@@ -99,6 +99,27 @@ public static partial class TransactionSyncLogParser
         return [.. accounts.Values.OrderBy(a => a.Name).ThenBy(a => a.Source)];
     }
 
+    /// <summary>
+    /// Returns the account a line is about, or null when the line isn't recognized.
+    /// </summary>
+    public static string? GetAccountName(string line)
+    {
+        var lineMatch = LineRegex().Match(line);
+        if (!lineMatch.Success)
+        {
+            return null;
+        }
+
+        var message = lineMatch.Groups["message"].Value;
+        var match = EntryRegex().Match(message);
+        if (!match.Success)
+        {
+            match = SummaryRegex().Match(message);
+        }
+
+        return match.Success ? match.Groups["account"].Value : null;
+    }
+
     private static SyncLogEntry CreateEntry(Match match) =>
         new()
         {

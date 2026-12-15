@@ -1,9 +1,17 @@
 import { Group, Skeleton, Stack } from "@mantine/core";
-import { BodyText, HeadingText, Pagination } from "@teelur/budget-board-ui";
-import { InfoIcon } from "lucide-react";
+import { useDisclosure } from "@mantine/hooks";
+import {
+  BodyText,
+  Button,
+  HeadingText,
+  Pagination,
+} from "@teelur/budget-board-ui";
+import { InfoIcon, TrashIcon } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { useDeleteAllSyncLogsMutation } from "~/hooks/mutations/syncLogs/useDeleteAllSyncLogsMutation";
 import { useSyncLogsQuery } from "~/hooks/queries/useSyncLogsQuery";
+import DeleteLogsModal from "./DeleteLogsModal/DeleteLogsModal";
 import LogCard from "./LogCard/LogCard";
 
 const LOGS_PER_PAGE = 20;
@@ -11,6 +19,9 @@ const LOGS_PER_PAGE = 20;
 const Logs = (): React.ReactNode => {
   const { t } = useTranslation();
   const syncLogsQuery = useSyncLogsQuery();
+  const deleteAllMutation = useDeleteAllSyncLogsMutation();
+  const [isDeleteAllOpen, { open: openDeleteAll, close: closeDeleteAll }] =
+    useDisclosure();
   const [page, setPage] = React.useState(1);
 
   const logs = syncLogsQuery.data ?? [];
@@ -63,14 +74,36 @@ const Logs = (): React.ReactNode => {
 
   return (
     <Stack w="100%" maw={1400} gap="0.75rem">
-      <Stack gap={0}>
-        <HeadingText level={5} tone="heading">
-          {t("logs")}
-        </HeadingText>
-        <BodyText tone="secondary" size="sm">
-          {t("logs_description")}
-        </BodyText>
-      </Stack>
+      <DeleteLogsModal
+        isOpen={isDeleteAllOpen}
+        onClose={closeDeleteAll}
+        title={t("logs_delete_all_title")}
+        message={t("logs_delete_all_confirm", { count: logs.length })}
+        isPending={deleteAllMutation.isPending}
+        onConfirm={() =>
+          deleteAllMutation.mutate(undefined, { onSuccess: closeDeleteAll })
+        }
+      />
+      <Group justify="space-between" gap="0.5rem">
+        <Stack gap={0}>
+          <HeadingText level={5} tone="heading">
+            {t("logs")}
+          </HeadingText>
+          <BodyText tone="secondary" size="sm">
+            {t("logs_description")}
+          </BodyText>
+        </Stack>
+        <Button
+          variant="outline"
+          color="error"
+          size="compact-sm"
+          leftSection={<TrashIcon size="1rem" />}
+          disabled={logs.length === 0}
+          onClick={openDeleteAll}
+        >
+          {t("logs_delete_all")}
+        </Button>
+      </Group>
       {getContent()}
     </Stack>
   );

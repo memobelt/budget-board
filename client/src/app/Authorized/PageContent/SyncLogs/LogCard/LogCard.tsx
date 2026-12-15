@@ -1,4 +1,6 @@
-import { Group, Stack } from "@mantine/core";
+import classes from "./LogCard.module.css";
+
+import { Group } from "@mantine/core";
 import { Badge, BodyText, CaptionText, Card } from "@teelur/budget-board-ui";
 import { ChevronRightIcon } from "lucide-react";
 import React from "react";
@@ -6,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ISyncLogResponse } from "~/models/syncLog";
 import { useLocale } from "~/providers/LocaleProvider/LocaleProvider";
+import DeleteLogButton from "../DeleteLogButton/DeleteLogButton";
 
 interface LogCardProps {
   log: ISyncLogResponse;
@@ -16,14 +19,9 @@ const LogCard = (props: LogCardProps): React.ReactNode => {
   const { dayjs, longDateFormat } = useLocale();
 
   return (
-    <Card
-      component={Link}
-      to={`/logs/${props.log.id}`}
-      hoverable
-      style={{ textDecoration: "none" }}
-    >
+    <Card hoverable className={classes.card}>
       <Group justify="space-between" gap="0.5rem" wrap="nowrap">
-        <Stack gap={0} style={{ minWidth: 0 }}>
+        <Link to={`/logs/${props.log.id}`} className={classes.link}>
           <BodyText tone="primary" size="md" fw={500}>
             {dayjs(props.log.date).format(longDateFormat)}
           </BodyText>
@@ -35,13 +33,16 @@ const LogCard = (props: LogCardProps): React.ReactNode => {
               }),
             ].join(" · ")}
           </CaptionText>
-        </Stack>
+        </Link>
         <Group gap="0.5rem" wrap="nowrap">
           {props.log.newCount > 0 && (
             <Badge color="success" variant="light" size="sm">
               {t("log_new_count", { count: props.log.newCount })}
             </Badge>
           )}
+          <div className={classes.delete}>
+            <DeleteLogButton log={props.log} />
+          </div>
           <ChevronRightIcon
             size="1rem"
             color="var(--bbui-color-text-muted)"

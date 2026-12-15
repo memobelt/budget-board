@@ -1,15 +1,12 @@
 import { Group, Skeleton, Stack } from "@mantine/core";
-import {
-  ActionIcon,
-  CaptionText,
-  HeadingText,
-} from "@teelur/budget-board-ui";
+import { ActionIcon, CaptionText, HeadingText } from "@teelur/budget-board-ui";
 import { ArrowLeftIcon } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router";
 import { useSyncLogQuery } from "~/hooks/queries/useSyncLogQuery";
 import { useLocale } from "~/providers/LocaleProvider/LocaleProvider";
+import DeleteLogButton from "../DeleteLogButton/DeleteLogButton";
 import LogAccountCard from "./LogAccountCard/LogAccountCard";
 
 const LogDetails = (): React.ReactNode => {
@@ -51,11 +48,9 @@ const LogDetails = (): React.ReactNode => {
         >
           <ArrowLeftIcon size="1.25rem" />
         </ActionIcon>
-        <Stack gap={0}>
+        <Stack gap={0} flex="1 1 auto">
           <HeadingText level={5} tone="heading">
-            {log
-              ? dayjs(log.date).format(longDateFormat)
-              : t("logs")}
+            {log ? dayjs(log.date).format(longDateFormat) : t("logs")}
           </HeadingText>
           {log && (
             <CaptionText tone="secondary">
@@ -68,6 +63,12 @@ const LogDetails = (): React.ReactNode => {
             </CaptionText>
           )}
         </Stack>
+        {log && (
+          <DeleteLogButton
+            log={log}
+            onDeleted={() => navigate("/logs", { replace: true })}
+          />
+        )}
       </Group>
       {getContent()}
     </Stack>

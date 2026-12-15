@@ -1,0 +1,21 @@
+.card {
+  position: relative;
+}
+
+/* Makes the whole card open the log, while the delete button stays separate from the link. */
+.link {
+  min-width: 0;
+  text-decoration: none;
+}
+
+.link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.delete {
+  position: relative;
+  z-index: 1;
+  display: flex;
+}
