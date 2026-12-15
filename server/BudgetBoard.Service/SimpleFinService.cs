@@ -745,13 +745,15 @@ public class SimpleFinService(
                     "SimpleFinTransactionSyncedLog",
                     status,
                     accountName,
-                    DateOnly.FromDateTime(
-                        DateTime.UnixEpoch.AddSeconds(
-                            transactionData.Pending
-                                ? transactionData.TransactedAt
-                                : transactionData.Posted
+                    DateOnly
+                        .FromDateTime(
+                            DateTime.UnixEpoch.AddSeconds(
+                                transactionData.Pending
+                                    ? transactionData.TransactedAt
+                                    : transactionData.Posted
+                            )
                         )
-                    ),
+                        .ToString("O", CultureInfo.InvariantCulture),
                     transactionData.Description,
                     transactionData.Amount,
                     savedAmount?.ToString(CultureInfo.InvariantCulture) ?? "-",

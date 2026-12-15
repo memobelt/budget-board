@@ -76,6 +76,8 @@ const TrendsValues = lazy(() => import("./Trends/ValuesTab"));
 const ExternalAccounts = lazy(
   () => import("./ExternalAccounts/ExternalAccounts"),
 );
+const Logs = lazy(() => import("./SyncLogs/Logs"));
+const LogDetails = lazy(() => import("./SyncLogs/LogDetails/LogDetails"));
 const Settings = lazy(() => import("./Settings/Settings"));
 const SettingsUser = lazy(() => import("./Settings/SettingsUser/SettingsUser"));
 const SettingsSecurity = lazy(
@@ -192,6 +194,10 @@ const PageContent = (): React.ReactNode => {
               <Route path="values" element={<TrendsValues />} />
             </Route>
             <Route path="/external-accounts" element={<ExternalAccounts />} />
+            <Route path="/logs">
+              <Route index element={<Logs />} />
+              <Route path=":logId" element={<LogDetails />} />
+            </Route>
             <Route path="/settings" element={<Settings />}>
               <Route index element={<Navigate to="user" replace />} />
               <Route path="user" element={<SettingsUser />} />

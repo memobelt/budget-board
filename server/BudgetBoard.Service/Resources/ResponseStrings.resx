@@ -571,4 +571,7 @@
     <data name="BillInvalidAccountLastFourError" xml:space="preserve">
         <value>Account last 4 digits must be exactly four numbers.</value>
     </data>
+    <data name="SyncLogNotFoundError" xml:space="preserve">
+        <value>The log you are trying to access does not exist.</value>
+    </data>
 </root>

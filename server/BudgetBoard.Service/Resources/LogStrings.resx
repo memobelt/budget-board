@@ -535,4 +535,7 @@
     <data name="LunchFlowTransactionSyncSummaryLog" xml:space="preserve">
         <value>LunchFlow transaction sync for account '{0}': {1} received, {2} created, {3} already existed, {4} skipped (before sync start date).</value>
     </data>
+    <data name="SyncLogNotFoundLog" xml:space="preserve">
+        <value>Attempted to access a sync log that does not exist.</value>
+    </data>
 </root>

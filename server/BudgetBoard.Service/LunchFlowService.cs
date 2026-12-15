@@ -396,7 +396,7 @@ public class LunchFlowService(
                             accountName,
                             transaction.Date,
                             transaction.Merchant ?? transaction.Description ?? string.Empty,
-                            transaction.Amount,
+                            transaction.Amount.ToString(CultureInfo.InvariantCulture),
                             savedAmount?.ToString(CultureInfo.InvariantCulture) ?? "-",
                             transaction.IsPending?.ToString() ?? "unknown",
                             transaction.ID

@@ -18,6 +18,7 @@ export const lunchFlowAccountQueryKey: string = "lunchFlowAccounts";
 export const simpleFinOrganizationQueryKey: string = "simpleFinOrganizations";
 export const simpleFinAccountQueryKey: string = "simpleFinAccounts";
 export const transactionCategoriesQueryKey: string = "transactionCategories";
+export const syncLogsQueryKey: string = "syncLogs";
 export const tagSuggestionsQueryKey: string = "tagSuggestions";
 export const transactionsQueryKey: string = "transactions";
 /** Nested under transactionsQueryKey so anything that refreshes transactions refreshes these too. */

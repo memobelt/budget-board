@@ -10,6 +10,7 @@ import {
   lunchFlowAccountQueryKey,
   simpleFinAccountQueryKey,
   simpleFinOrganizationQueryKey,
+  syncLogsQueryKey,
   transactionsQueryKey,
   translateAxiosError,
 } from "~/helpers/requests";
@@ -41,6 +42,7 @@ export const useSyncMutation = () => {
       await queryClient.invalidateQueries({
         queryKey: [applicationUserQueryKey],
       });
+      await queryClient.invalidateQueries({ queryKey: [syncLogsQueryKey] });
       if ((data.data?.length ?? 0) > 0) {
         data.data?.forEach((error: SyncError) =>
           showNotification({

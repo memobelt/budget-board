@@ -15,6 +15,7 @@ import {
   LayoutDashboardIcon,
   LogOutIcon,
   ReceiptTextIcon,
+  ScrollTextIcon,
   SettingsIcon,
 } from "lucide-react";
 import NavbarFooter from "./NavbarFooter/NavbarFooter";
@@ -242,6 +243,13 @@ const Navbar = (props: NavbarProps) => {
             active={isPathActive(location.pathname, "/external-accounts")}
             showLabel={showExpandedNav}
             onClick={() => navigateTo("/external-accounts")}
+          />
+          <NavbarLink
+            icon={<ScrollTextIcon color="currentColor" />}
+            label={t("logs")}
+            active={isPathActive(location.pathname, "/logs")}
+            showLabel={showExpandedNav}
+            onClick={() => navigateTo("/logs")}
           />
           {renderNavbarItem(settingsItem)}
           <NavbarLink
