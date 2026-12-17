@@ -11,6 +11,19 @@ import "~/shared/dayjs.ts";
 import "~/i18n/config.ts";
 import LoadingScreen from "./components/LoadingScreen/LoadingScreen";
 
+// Updating the app deletes the previous version's files, so a tab that was already open can't load
+// pages it hasn't shown yet. Reloading switches it to the new version. If it only just reloaded,
+// something else is wrong, so leave it rather than reload forever.
+window.addEventListener("vite:preloadError", () => {
+  const storageKey = "lastMissingFileReload";
+  const lastReload = Number(sessionStorage.getItem(storageKey) ?? 0);
+
+  if (Date.now() - lastReload > 10_000) {
+    sessionStorage.setItem(storageKey, Date.now().toString());
+    window.location.reload();
+  }
+});
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Suspense fallback={<LoadingScreen />}>

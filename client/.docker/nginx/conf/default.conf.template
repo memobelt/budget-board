@@ -21,9 +21,19 @@ server {
     try_files ${DOLLAR}uri =404;
   }
 
+  location /assets/ {
+    # These file names change with every build. Return 404 for ones from an older
+    # build instead of index.html, which the browser can't run as a script.
+    root /usr/share/nginx/html;
+    try_files ${DOLLAR}uri =404;
+  }
+
   location / {
     # This would be the directory where your React app's static files are stored.
     root /usr/share/nginx/html;
+    # index.html lists the current build's files, so make browsers check for a
+    # new one on every load instead of opening an older version from their cache.
+    add_header Cache-Control "no-cache" always;
     try_files ${DOLLAR}uri /index.html;
   }
 
