@@ -63,6 +63,61 @@ public class TransactionServiceTests
             .BeEquivalentTo(transaction, options => options.ExcludingMissingMembers());
     }
 
+    [Theory]
+    [InlineData("TestCategory", false)]
+    [InlineData("", true)]
+    [InlineData(null, true)]
+    public async Task CreateTransactionAsync_ShouldOnlyAutoCategorizeWhenCategoryIsMissing(
+        string? category,
+        bool shouldAutoCategorize
+    )
+    {
+        // Arrange
+        var helper = new TestHelper();
+
+        var categorizerMock = new Mock<IAutomaticTransactionCategorizerService>();
+        categorizerMock
+            .Setup(c =>
+                c.AutoCategorizeTransactionAsync(It.IsAny<Guid>(), It.IsAny<Transaction>())
+            )
+            .Callback((Guid _, Transaction t) => t.Category = "PredictedCategory")
+            .Returns(Task.CompletedTask);
+
+        var transactionService = new TransactionService(
+            Mock.Of<ILogger<ITransactionService>>(),
+            helper.UserDataContext,
+            Mock.Of<INowProvider>(),
+            categorizerMock.Object,
+            TestHelper.CreateMockLocalizer<ResponseStrings>(),
+            TestHelper.CreateMockLocalizer<LogStrings>(),
+            CreateTagService(helper),
+            Mock.Of<IRecurringRuleService>()
+        );
+
+        var account = new AccountFaker(helper.demoUser.Id).Generate();
+        helper.UserDataContext.Accounts.Add(account);
+        helper.UserDataContext.SaveChanges();
+
+        // Act
+        await transactionService.CreateTransactionAsync(
+            helper.demoUser,
+            new TransactionCreateRequest
+            {
+                Amount = 100.0M,
+                Date = new DateOnly(2026, 1, 15),
+                Category = category,
+                MerchantName = "TestMerchant",
+                AccountID = account.ID,
+            }
+        );
+
+        // Assert
+        helper
+            .UserDataContext.Transactions.Single()
+            .Category.Should()
+            .Be(shouldAutoCategorize ? "PredictedCategory" : category);
+    }
+
     [Fact]
     public async Task CreateTransactionAsync_WhenAccountDoesNotExist_ShouldThrowTransactionAccountNotFoundError()
     {

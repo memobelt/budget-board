@@ -1593,6 +1593,60 @@ public class RecurringRuleServiceTests
     }
 
     [Fact]
+    public async Task ReadForecastAsync_ShouldOnlyPayOneOfTwoIdenticalRulesWithOnePayment()
+    {
+        var helper = new TestHelper();
+        var account = AddAccount(helper);
+        var laterRule = AddRule(helper, account, amount: 100);
+        laterRule.StartDate = new DateOnly(2026, 8, 20);
+        var nearerRule = AddRule(helper, account, amount: 100);
+        nearerRule.StartDate = new DateOnly(2026, 8, 3);
+        AddTransaction(helper, account, new DateOnly(2026, 8, 5), 100);
+        await helper.UserDataContext.SaveChangesAsync();
+
+        var forecast = await CreateService(helper, new DateOnly(2026, 8, 10))
+            .ReadForecastAsync(helper.demoUser.Id, new DateOnly(2026, 8, 1));
+
+        forecast.Should().ContainSingle().Which.RuleID.Should().Be(laterRule.ID);
+    }
+
+    [Fact]
+    public async Task ReadForecastAsync_ShouldPayEachRuleWhenThereIsAPaymentForEach()
+    {
+        var helper = new TestHelper();
+        var account = AddAccount(helper);
+        AddRule(helper, account, merchantName: "Gym", amount: 100);
+        AddRule(helper, account, amount: 100);
+        // The relabeled payment could pay either rule, but the other one has the name of the second.
+        var relabeled = AddTransaction(helper, account, new DateOnly(2026, 8, 1), 100);
+        relabeled.MerchantName = "Something Relabeled";
+        AddTransaction(helper, account, new DateOnly(2026, 8, 9), 100);
+        await helper.UserDataContext.SaveChangesAsync();
+
+        var forecast = await CreateService(helper, new DateOnly(2026, 8, 10))
+            .ReadForecastAsync(helper.demoUser.Id, new DateOnly(2026, 8, 1));
+
+        forecast.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ReadForecastAsync_ShouldLeaveUnlinkedPaymentsForRulesThatAreNotAlreadyPaid()
+    {
+        var helper = new TestHelper();
+        var account = AddAccount(helper);
+        var paidRule = AddRule(helper, account, amount: 100);
+        AddRule(helper, account, merchantName: "Gym", amount: 100);
+        AddTransaction(helper, account, new DateOnly(2026, 8, 1), 100, paidRule.ID);
+        AddTransaction(helper, account, new DateOnly(2026, 8, 2), 100);
+        await helper.UserDataContext.SaveChangesAsync();
+
+        var forecast = await CreateService(helper, new DateOnly(2026, 8, 10))
+            .ReadForecastAsync(helper.demoUser.Id, new DateOnly(2026, 8, 1));
+
+        forecast.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task ReadForecastAsync_ShouldNotReconcileWithTransactionsFromAnotherAccountNameOrCategory()
     {
         var helper = new TestHelper();

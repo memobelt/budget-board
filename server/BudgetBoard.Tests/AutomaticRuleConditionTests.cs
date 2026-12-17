@@ -1,4 +1,5 @@
-﻿using BudgetBoard.IntegrationTests.Fakers;
+﻿using System.Globalization;
+using BudgetBoard.IntegrationTests.Fakers;
 using BudgetBoard.IntegrationTests.Helpers;
 using BudgetBoard.Service;
 using BudgetBoard.Service.Interfaces;
@@ -536,6 +537,55 @@ public class AutomaticRuleConditionTests
                     It.Is<IEnumerable<ITransactionUpdateRequest>>(r => r.First().ID == second.ID)
                 ),
             expectSecondUpdate ? Times.Once() : Times.Never()
+        );
+    }
+
+    [Theory]
+    [InlineData("en-us")]
+    [InlineData("de")]
+    [InlineData("fr")]
+    public async Task RunOneOffAutomaticRuleAsync_AmountCondition_ReadsAmountTheSameInEveryLanguage(
+        string language
+    )
+    {
+        CultureInfo.CurrentCulture = new CultureInfo(language);
+        var helper = new TestHelper();
+        var mock = AutomaticRuleTestHelpers.UpdateMock();
+        var service = AutomaticRuleTestHelpers.BuildService(helper, mock.Object);
+
+        var account = new AccountFaker(helper.demoUser.Id).Generate();
+        var transaction = new TransactionFaker([account.ID]).Generate();
+        transaction.Amount = 50.00M;
+
+        helper.UserDataContext.Accounts.Add(account);
+        helper.UserDataContext.Transactions.Add(transaction);
+        helper.UserDataContext.SaveChanges();
+
+        var rule = new AutomaticRuleCreateRequest
+        {
+            Conditions =
+            [
+                new RuleParameterCreateRequest
+                {
+                    Field = AutomaticRuleConstants.TransactionFields.Amount,
+                    Operator = AutomaticRuleConstants.ConditionalOperators.GreaterThan,
+                    Value = "12.5",
+                },
+            ],
+            Actions = [AutomaticRuleTestHelpers.MerchantSetAction()],
+        };
+
+        await service.RunOneOffAutomaticRuleAsync(helper.demoUser.Id, rule);
+
+        mock.Verify(
+            ts =>
+                ts.UpdateTransactionsAsync(
+                    It.IsAny<Guid>(),
+                    It.Is<IEnumerable<ITransactionUpdateRequest>>(r =>
+                        r.First().ID == transaction.ID
+                    )
+                ),
+            Times.Once
         );
     }
 

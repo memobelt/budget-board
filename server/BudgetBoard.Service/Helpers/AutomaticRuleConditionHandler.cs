@@ -1,4 +1,5 @@
-﻿using BudgetBoard.Database.Models;
+﻿using System.Globalization;
+using BudgetBoard.Database.Models;
 using BudgetBoard.Service.Interfaces;
 using BudgetBoard.Service.Models;
 using BudgetBoard.Service.Resources;
@@ -275,7 +276,15 @@ internal static class AutomaticRuleConditionHandler
         IStringLocalizer<ResponseStrings> responseLocalizer
     )
     {
-        if (!decimal.TryParse(condition.Value, out var conditionAmount))
+        // The client always sends the amount with a decimal point, whatever the user's language.
+        if (
+            !decimal.TryParse(
+                condition.Value,
+                NumberStyles.Number,
+                CultureInfo.InvariantCulture,
+                out var conditionAmount
+            )
+        )
         {
             throw new BudgetBoardServiceException(
                 responseLocalizer["AutomaticRuleInvalidAmountError", condition.Value]

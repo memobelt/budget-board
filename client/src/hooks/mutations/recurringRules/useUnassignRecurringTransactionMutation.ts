@@ -2,7 +2,6 @@ import { NotificationType, showNotification } from "~/helpers/notifications";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import {
-  recurringForecastQueryKey,
   recurringRulesQueryKey,
   transactionsQueryKey,
   translateAxiosError,
@@ -23,9 +22,6 @@ export const useUnassignRecurringTransactionMutation = () => {
       await queryClient.invalidateQueries({ queryKey: [transactionsQueryKey] });
       await queryClient.invalidateQueries({
         queryKey: [recurringRulesQueryKey],
-      });
-      await queryClient.invalidateQueries({
-        queryKey: [recurringForecastQueryKey],
       });
     },
     onError: (error: AxiosError) => {

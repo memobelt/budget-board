@@ -8,6 +8,7 @@ export const assetsQueryKey: string = "assets";
 export const assetTypesQueryKey: string = "assetTypes";
 export const automaticRulesQueryKey: string = "automaticRules";
 export const recurringRulesQueryKey: string = "recurringRules";
+/** Nested under transactionsQueryKey, because any transaction change can alter what is still due. */
 export const recurringForecastQueryKey: string = "recurringForecast";
 export const balancesQueryKey: string = "balances";
 export const budgetsQueryKey: string = "budgets";

@@ -166,39 +166,31 @@ public class RecurringRuleService(
             .ToList();
         var filteredRules = rules.Where(rule => !IsExcludedBudgetCategory(rule.Category)).ToList();
 
+        var dueDates = filteredRules.ToDictionary(
+            rule => rule,
+            rule =>
+                RecurringRuleOccurrenceCalculator.GetOccurrences(
+                    rule,
+                    rangeStart,
+                    monthEnd,
+                    responseLocalizer
+                )
+        );
+        var unlinkedPayments = AssignUnlinkedPayments(dueDates, monthStart, monthEnd);
+
         var forecast = new List<RecurringForecastOccurrenceResponse>();
-        foreach (var rule in filteredRules)
+        foreach (var (rule, dates) in dueDates)
         {
-            var dates = RecurringRuleOccurrenceCalculator.GetOccurrences(
-                rule,
-                rangeStart,
-                monthEnd,
-                responseLocalizer
-            );
             var amount = GetForecastAmount(rule);
 
             // A charge counts as paid by a transaction in the same month on the rule's account
             // with the same category and subcategory and either the same name (any amount) or
             // the exact same amount (any name, since banks relabel charges): either linked to
             // the rule, or not linked to any rule. Each pays its nearest due date.
-            var unlinkedTransactions = (rule.Account?.Transactions ?? [])
-                .Where(transaction =>
-                    transaction.RecurringRuleID is null
-                    && transaction.Deleted is null
-                    && IsSameCharge(rule, transaction)
-                    && IsWithinRange(transaction.Date, monthStart, monthEnd)
-                )
-                .ToList();
             var pairedOccurrences = PairTransactionsWithOccurrences(
                 rule,
                 responseLocalizer,
-                [
-                    .. rule.Transactions.Where(transaction =>
-                        transaction.Deleted is null
-                        && IsWithinRange(transaction.Date, monthStart, monthEnd)
-                    ),
-                    .. unlinkedTransactions,
-                ],
+                [.. GetLinkedPayments(rule, monthStart, monthEnd), .. unlinkedPayments[rule]],
                 monthStart,
                 monthEnd
             );
@@ -390,6 +382,82 @@ public class RecurringRuleService(
         return user.Accounts.SelectMany(a => a.Transactions)
                 .FirstOrDefault(t => t.ID == transactionID)
             ?? throw new BudgetBoardServiceException(responseLocalizer["TransactionNotFoundError"]);
+    }
+
+    private static IEnumerable<Transaction> GetLinkedPayments(
+        RecurringRule rule,
+        DateOnly monthStart,
+        DateOnly monthEnd
+    ) =>
+        rule.Transactions.Where(transaction =>
+            transaction.Deleted is null && IsWithinRange(transaction.Date, monthStart, monthEnd)
+        );
+
+    /// <summary>
+    /// Gives each of the month's transactions that isn't linked to a rule to the one rule it most
+    /// likely pays, so a single payment never covers the charges of two rules. The best matches go
+    /// first: the same name, then a name the transaction's contains, then the closest amount, then
+    /// the nearest due date. A rule never takes more payments than it has charges left to pay.
+    /// </summary>
+    private static ILookup<RecurringRule, Transaction> AssignUnlinkedPayments(
+        IReadOnlyDictionary<RecurringRule, IReadOnlyList<DateOnly>> dueDates,
+        DateOnly monthStart,
+        DateOnly monthEnd
+    )
+    {
+        var candidates = dueDates
+            .Where(entry => entry.Value.Count > 0)
+            .SelectMany(entry =>
+            {
+                var (rule, dates) = entry;
+                var amount = GetForecastAmount(rule);
+
+                return (rule.Account?.Transactions ?? [])
+                    .Where(transaction =>
+                        transaction.RecurringRuleID is null
+                        && transaction.Deleted is null
+                        && IsSameCharge(rule, transaction)
+                        && IsWithinRange(transaction.Date, monthStart, monthEnd)
+                    )
+                    .Select(transaction =>
+                        (
+                            Rule: rule,
+                            Transaction: transaction,
+                            HasSameName: AreEqual(rule.MerchantName, transaction.MerchantName),
+                            HasNameMatch: IsNameMatch(rule.MerchantName, transaction.MerchantName),
+                            AmountDifference: Math.Abs(amount - transaction.Amount),
+                            DaysFromDueDate: dates.Min(date =>
+                                Math.Abs(date.DayNumber - transaction.Date.DayNumber)
+                            )
+                        )
+                    );
+            })
+            .OrderByDescending(candidate => candidate.HasSameName)
+            .ThenByDescending(candidate => candidate.HasNameMatch)
+            .ThenBy(candidate => candidate.AmountDifference)
+            .ThenBy(candidate => candidate.DaysFromDueDate)
+            // Equally good matches still have to come out the same way every time.
+            .ThenBy(candidate => candidate.Transaction.Date)
+            .ThenBy(candidate => candidate.Transaction.ID)
+            .ThenBy(candidate => candidate.Rule.ID);
+
+        var chargesLeft = dueDates.ToDictionary(
+            entry => entry.Key,
+            entry => entry.Value.Count - GetLinkedPayments(entry.Key, monthStart, monthEnd).Count()
+        );
+        var assignedRules = new Dictionary<Transaction, RecurringRule>();
+        foreach (var candidate in candidates)
+        {
+            if (
+                chargesLeft[candidate.Rule] > 0
+                && assignedRules.TryAdd(candidate.Transaction, candidate.Rule)
+            )
+            {
+                chargesLeft[candidate.Rule]--;
+            }
+        }
+
+        return assignedRules.ToLookup(entry => entry.Value, entry => entry.Key);
     }
 
     private static bool IsTransactionMatch(

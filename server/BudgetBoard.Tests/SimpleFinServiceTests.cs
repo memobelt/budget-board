@@ -1,5 +1,7 @@
-﻿using Bogus;
+﻿using System.Globalization;
+using Bogus;
 using BudgetBoard.Database.Models;
+using BudgetBoard.IntegrationTests.Fakers;
 using BudgetBoard.Service;
 using BudgetBoard.Service.Helpers;
 using BudgetBoard.Service.Interfaces;
@@ -3495,12 +3497,82 @@ public class SimpleFinServiceTests
             GetEnumerator();
     }
 
+    [Theory]
+    [InlineData("en-us")]
+    [InlineData("de")]
+    [InlineData("fr")]
+    public async Task SyncTransactionHistoryAsync_WhenUserLanguageUsesCommaDecimals_ShouldKeepAmount(
+        string language
+    )
+    {
+        // Arrange
+        CultureInfo.CurrentCulture = new CultureInfo(language);
+        var helper = new TestHelper();
+
+        var account = new AccountFaker(helper.demoUser.Id).Generate();
+        helper.UserDataContext.Accounts.Add(account);
+        helper.UserDataContext.SimpleFinAccounts.Add(
+            new SimpleFinAccount
+            {
+                SyncID = "account-456",
+                Name = "Checking Account",
+                Currency = "USD",
+                LinkedAccountId = account.ID,
+                UserID = helper.demoUser.Id,
+            }
+        );
+
+        var transactionServiceMock = new Mock<ITransactionService>();
+        var simpleFinService = CreateServiceWithResponse(
+            helper,
+            System.Net.HttpStatusCode.OK,
+            @"{
+                ""errors"": [],
+                ""accounts"": [
+                    {
+                        ""org"": { ""domain"": ""example.com"" },
+                        ""id"": ""account-456"",
+                        ""name"": ""Checking Account"",
+                        ""currency"": ""USD"",
+                        ""balance"": ""1500.75"",
+                        ""balance-date"": 1609459200,
+                        ""transactions"": [
+                            {
+                                ""id"": ""txn-1"",
+                                ""posted"": 1609372800,
+                                ""amount"": ""-12.34"",
+                                ""description"": ""Coffee Shop""
+                            }
+                        ]
+                    }
+                ]
+            }",
+            Mock.Of<INowProvider>(p => p.UtcNow == DateTime.UtcNow),
+            transactionServiceMock.Object
+        );
+
+        // Act
+        var errors = await simpleFinService.SyncTransactionHistoryAsync(helper.demoUser.Id);
+
+        // Assert
+        errors.Should().BeEmpty();
+        transactionServiceMock.Verify(
+            s =>
+                s.CreateTransactionAsync(
+                    helper.demoUser,
+                    It.Is<ITransactionCreateRequest>(r => r.Amount == -12.34m)
+                ),
+            Times.Once
+        );
+    }
+
     #region Connection errors
     private static SimpleFinService CreateServiceWithResponse(
         TestHelper helper,
         System.Net.HttpStatusCode statusCode,
         string content,
-        INowProvider? nowProvider = null
+        INowProvider? nowProvider = null,
+        ITransactionService? transactionService = null
     )
     {
         var mockHttpMessageHandler = new Mock<HttpMessageHandler>();
@@ -3532,7 +3604,7 @@ public class SimpleFinServiceTests
             Mock.Of<ILogger<ISimpleFinService>>(),
             nowProvider ?? Mock.Of<INowProvider>(),
             Mock.Of<IAccountService>(),
-            Mock.Of<ITransactionService>(),
+            transactionService ?? Mock.Of<ITransactionService>(),
             Mock.Of<IBalanceService>(),
             Mock.Of<ISimpleFinOrganizationService>(),
             Mock.Of<ISimpleFinAccountService>(),

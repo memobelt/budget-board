@@ -799,7 +799,10 @@ public class SimpleFinService(
             var newTransaction = new TransactionCreateRequest
             {
                 SyncID = transactionData.Id,
-                Amount = decimal.Parse(transactionData.Amount),
+                Amount = decimal.Parse(
+                    transactionData.Amount,
+                    CultureInfo.InvariantCulture.NumberFormat
+                ),
                 Date = DateOnly.FromDateTime(
                     transactionData.Pending
                         ? DateTime.UnixEpoch.AddSeconds(transactionData.TransactedAt)

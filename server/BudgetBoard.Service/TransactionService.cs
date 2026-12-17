@@ -69,10 +69,15 @@ public class TransactionService(
             Account = account,
             Created = nowProvider.UtcNow,
         };
-        await automaticTransactionCategorizerService.AutoCategorizeTransactionAsync(
-            userData.Id,
-            newTransaction
-        );
+
+        // Only guess a category when there isn't one, so the user's own choice is never replaced.
+        if (string.IsNullOrEmpty(newTransaction.Category))
+        {
+            await automaticTransactionCategorizerService.AutoCategorizeTransactionAsync(
+                userData.Id,
+                newTransaction
+            );
+        }
 
         userDataContext.Transactions.Add(newTransaction);
         await recurringRuleService.MatchTransactionAsync(userData.Id, newTransaction);

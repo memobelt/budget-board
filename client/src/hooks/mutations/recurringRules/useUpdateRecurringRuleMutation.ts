@@ -4,6 +4,7 @@ import { AxiosError } from "axios";
 import {
   recurringForecastQueryKey,
   recurringRulesQueryKey,
+  transactionsQueryKey,
   translateAxiosError,
 } from "~/helpers/requests";
 import { IRecurringRuleUpdateRequest } from "~/models/recurringRule";
@@ -25,7 +26,7 @@ export const useUpdateRecurringRuleMutation = () => {
         queryKey: [recurringRulesQueryKey],
       });
       await queryClient.invalidateQueries({
-        queryKey: [recurringForecastQueryKey],
+        queryKey: [transactionsQueryKey, recurringForecastQueryKey],
       });
     },
     onError: (error: AxiosError) => {

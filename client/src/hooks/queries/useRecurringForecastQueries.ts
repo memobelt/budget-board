@@ -1,5 +1,8 @@
 import { useQueries } from "@tanstack/react-query";
-import { recurringForecastQueryKey } from "~/helpers/requests";
+import {
+  recurringForecastQueryKey,
+  transactionsQueryKey,
+} from "~/helpers/requests";
 import { IRecurringForecastOccurrence } from "~/models/recurringRule";
 import { useAuth } from "~/providers/AuthProvider/AuthProvider";
 import { useLocale } from "~/providers/LocaleProvider/LocaleProvider";
@@ -21,7 +24,7 @@ export const useRecurringForecastQueries = ({
       const monthValue = dayjs(month).format("YYYY-MM-DD");
 
       return {
-        queryKey: [recurringForecastQueryKey, monthValue],
+        queryKey: [transactionsQueryKey, recurringForecastQueryKey, monthValue],
         queryFn: async (): Promise<IRecurringForecastOccurrence[]> => {
           const response = await request({
             url: "/api/recurringRule/forecast",

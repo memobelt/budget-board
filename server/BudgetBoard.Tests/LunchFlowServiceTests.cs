@@ -666,7 +666,9 @@ public class LunchFlowServiceTests
                 _.UpdateLunchFlowAccountAsync(
                     helper.demoUser.Id,
                     It.Is<ILunchFlowAccountUpdateRequest>(req =>
-                        req.ID == existingAccount.ID && req.Name == "Updated Checking"
+                        req.ID == existingAccount.ID
+                        && req.Name == "Updated Checking"
+                        && req.LastSync == existingAccount.LastSync
                     )
                 ),
             Times.Once
@@ -1089,7 +1091,8 @@ public class LunchFlowServiceTests
             .Verifiable();
 
         var nowProviderMock = Mock.Of<INowProvider>();
-        Mock.Get(nowProviderMock).Setup(_ => _.UtcNow).Returns(DateTime.UtcNow);
+        var syncTime = DateTime.UtcNow;
+        Mock.Get(nowProviderMock).Setup(_ => _.UtcNow).Returns(syncTime);
 
         var transactionServiceMock = new Mock<ITransactionService>();
         var balanceServiceMock = new Mock<IBalanceService>();
@@ -1112,6 +1115,8 @@ public class LunchFlowServiceTests
 
         // Assert
         errors.Should().BeEmpty();
+        lunchFlowAccount.LastSync.Should().Be(syncTime);
+        helper.UserDataContext.ChangeTracker.HasChanges().Should().BeFalse();
         transactionServiceMock.Verify(
             _ =>
                 _.CreateTransactionAsync(
@@ -1592,6 +1597,7 @@ public class LunchFlowServiceTests
         helper.UserDataContext.LunchFlowAccounts.Add(lunchFlowAccount);
 
         await helper.UserDataContext.SaveChangesAsync();
+        var previousSync = lunchFlowAccount.LastSync;
 
         var balanceResponse =
             @"{
@@ -1648,6 +1654,7 @@ public class LunchFlowServiceTests
 
         // Assert
         errors.Should().ContainSingle(e => e.Contains("LunchFlowTransactionDataRetrievalError"));
+        lunchFlowAccount.LastSync.Should().Be(previousSync);
         transactionServiceMock.Verify(
             _ => _.CreateTransactionAsync(It.IsAny<Guid>(), It.IsAny<ITransactionCreateRequest>()),
             Times.Never
@@ -1856,6 +1863,7 @@ public class LunchFlowServiceTests
         helper.UserDataContext.LunchFlowAccounts.Add(lunchFlowAccount);
 
         await helper.UserDataContext.SaveChangesAsync();
+        var previousSync = lunchFlowAccount.LastSync;
 
         var transactionsResponse = @"{ ""transactions"": [], ""total"": 0 }";
         var balanceResponse =
@@ -1917,6 +1925,7 @@ public class LunchFlowServiceTests
 
         // Assert
         errors.Should().ContainSingle(e => e.Contains("LunchFlowAccountSyncException"));
+        lunchFlowAccount.LastSync.Should().Be(previousSync);
         balanceServiceMock.Verify(
             _ => _.CreateBalancesAsync(helper.demoUser.Id, It.IsAny<IBalanceCreateRequest>()),
             Times.Once

@@ -110,9 +110,10 @@ public class LunchFlowService(
     public async Task<IList<string>> SyncTransactionHistoryAsync(Guid userGuid)
     {
         var errors = new List<string>();
+        var accountsWithSyncedTransactions = new HashSet<Guid>();
 
-        errors.AddRange(await SyncTransactionsAsync(userGuid));
-        errors.AddRange(await SyncBalancesAsync(userGuid));
+        errors.AddRange(await SyncTransactionsAsync(userGuid, accountsWithSyncedTransactions));
+        errors.AddRange(await SyncBalancesAsync(userGuid, accountsWithSyncedTransactions));
 
         return errors;
     }
@@ -268,6 +269,7 @@ public class LunchFlowService(
                         Status = lunchFlowAccount.Status,
                         Balance = lunchFlowAccountBalancesData.Balance.Amount,
                         BalanceDate = nowProvider.UtcNow,
+                        LastSync = existingAccount.LastSync,
                     }
                 );
             }
@@ -312,7 +314,14 @@ public class LunchFlowService(
         }
     }
 
-    private async Task<IList<string>> SyncTransactionsAsync(Guid userGuid)
+    /// <summary>
+    /// Syncs the transactions of every linked account, adding the LunchFlow accounts that finish
+    /// without errors to <paramref name="syncedAccountIds"/>.
+    /// </summary>
+    private async Task<IList<string>> SyncTransactionsAsync(
+        Guid userGuid,
+        HashSet<Guid> syncedAccountIds
+    )
     {
         var errors = new List<string>();
         var userData = await GetCurrentUserAsync(userGuid);
@@ -477,6 +486,7 @@ public class LunchFlowService(
                         skippedCount
                     ]
                 );
+                syncedAccountIds.Add(lunchFlowAccount.ID);
             }
             catch (Exception ex)
             {
@@ -534,7 +544,15 @@ public class LunchFlowService(
         }
     }
 
-    private async Task<IList<string>> SyncBalancesAsync(Guid userGuid)
+    /// <summary>
+    /// Syncs the balance of every linked account. An account's last sync time is updated only when
+    /// both its balance and its transactions (see <paramref name="accountsWithSyncedTransactions"/>)
+    /// synced without errors.
+    /// </summary>
+    private async Task<IList<string>> SyncBalancesAsync(
+        Guid userGuid,
+        HashSet<Guid> accountsWithSyncedTransactions
+    )
     {
         var errors = new List<string>();
         var userData = await GetCurrentUserAsync(userGuid);
@@ -588,6 +606,13 @@ public class LunchFlowService(
                     errors.Add(
                         responseLocalizer[error.Value.ErrorKey, [.. error.Value.ErrorParams]]
                     );
+                    continue;
+                }
+
+                if (accountsWithSyncedTransactions.Contains(lunchFlowAccount.ID))
+                {
+                    lunchFlowAccount.LastSync = nowProvider.UtcNow;
+                    await userDataContext.SaveChangesAsync();
                 }
             }
             catch (Exception ex)
