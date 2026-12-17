@@ -142,7 +142,20 @@ public class GoalService(
         bool includeInterest
     )
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var monthStart = new DateOnly(nowProvider.Today.Year, nowProvider.Today.Month, 1);
+        var nextMonthStart = monthStart.AddMonths(1);
+        var userData = await GetCurrentUserAsync(
+            userGuid,
+            users =>
+                users
+                    .AsNoTrackingWithIdentityResolution()
+                    // Only this month's transactions count towards the monthly progress.
+                    .Include(u => u.Goals)
+                    .ThenInclude(g => g.Accounts)
+                    .ThenInclude(a =>
+                        a.Transactions.Where(t => t.Date >= monthStart && t.Date < nextMonthStart)
+                    )
+        );
 
         var goalsResponse = new List<IGoalResponse>();
         var goals = userData.Goals.ToList();
@@ -336,7 +349,10 @@ public class GoalService(
         await userDataContext.SaveChangesAsync();
     }
 
-    private async Task<ApplicationUser> GetCurrentUserAsync(Guid id)
+    private async Task<ApplicationUser> GetCurrentUserAsync(
+        Guid id,
+        Func<IQueryable<ApplicationUser>, IQueryable<ApplicationUser>>? includeMore = null
+    )
     {
         return await UserDataServiceHelper.GetCurrentUserAsync(
             userDataContext,
@@ -345,16 +361,16 @@ public class GoalService(
             responseLocalizer,
             id,
             users =>
-                users
+                (includeMore?.Invoke(users) ?? users)
                     .Include(u => u.Goals)
-                    .ThenInclude((g) => g.Accounts)
-                    .ThenInclude((a) => a.Transactions)
+                    .ThenInclude(g => g.Accounts)
                     .Include(u => u.Goals)
                     .ThenInclude(g => g.Contributions)
                     .Include(u => u.Goals)
                     .ThenInclude(g => g.Transactions)
+                    // An account's current balance is its latest one.
                     .Include(u => u.Accounts)
-                    .ThenInclude(a => a.Balances)
+                    .ThenInclude(a => a.Balances.OrderByDescending(b => b.Date).Take(1))
         );
     }
 

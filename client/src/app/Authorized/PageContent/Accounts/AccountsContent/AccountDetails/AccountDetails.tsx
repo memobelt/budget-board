@@ -38,7 +38,7 @@ const AccountDetails = (props: AccountDetailsProps): React.ReactNode => {
   });
 
   const sortedBalances =
-    balancesQuery.data?.sort((a, b) => dayjs(b.date).diff(dayjs(a.date))) ?? [];
+    balancesQuery.data?.toSorted((a, b) => b.date.localeCompare(a.date)) ?? [];
 
   const balancesForChart = sortedBalances.filter((balance) =>
     dayjs(balance.date).isAfter(

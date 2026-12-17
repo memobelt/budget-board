@@ -91,8 +91,10 @@ const ExportTransactionsModal = (): React.ReactNode => {
     useTransactionCategories();
   const institutionsQuery = useInstitutionsQuery();
   const isMobile = useIsMobile();
+  // This is the whole history, so it's only loaded once it's needed.
   const transactionsQuery = useTransactionsQuery({
     includeHiddenCategory: true,
+    enabled: opened,
   });
 
   const accountLookup = React.useMemo<Record<string, string>>(() => {
@@ -194,7 +196,7 @@ const ExportTransactionsModal = (): React.ReactNode => {
             variant="filled"
             color="primary"
             size="compact-sm"
-            disabled={orderedFields.length === 0}
+            disabled={orderedFields.length === 0 || transactionsQuery.isPending}
             leftSection={<FileUpIcon size="1rem" />}
             onClick={handleExport}
           >

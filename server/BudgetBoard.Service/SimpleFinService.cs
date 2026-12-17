@@ -60,7 +60,6 @@ public class SimpleFinService(
 
         userData.SimpleFinAccessToken = accessToken;
 
-        userDataContext.Update(userData);
         await userDataContext.SaveChangesAsync();
 
         await RefreshAccountsAsync(userData.Id);
@@ -115,7 +114,6 @@ public class SimpleFinService(
         userData.SimpleFinConnectionError = null;
         userData.SimpleFinConnectionErrorDate = null;
 
-        userDataContext.Update(userData);
         await userDataContext.SaveChangesAsync();
 
         await RemoveSimpleFinDataAsync(userGuid);
@@ -169,7 +167,6 @@ public class SimpleFinService(
 
             errors.AddRange(await SyncAccountsAsync(userData, simpleFinData.Accounts));
 
-            userDataContext.Update(userData);
             await userDataContext.SaveChangesAsync();
 
             return errors;
@@ -237,16 +234,18 @@ public class SimpleFinService(
             id,
             users =>
                 users
+                    // Balances are only adjusted by new transactions in manual accounts.
                     .Include(u => u.Accounts)
-                        .ThenInclude(a => a.Transactions)
-                    .Include(u => u.Accounts)
-                        .ThenInclude(a => a.Balances)
-                    .Include(u => u.Institutions)
+                        .ThenInclude(a =>
+                            a.Balances.Where(b =>
+                                b.Account!.SimpleFinAccount != null
+                                && b.Account.Source == AccountSource.Manual
+                            )
+                        )
                     .Include(u => u.UserSettings)
                     .Include(u => u.SimpleFinOrganizations)
                         .ThenInclude(o => o.Accounts)
                     .Include(u => u.SimpleFinAccounts)
-                    .Include(u => u.TransactionCategories)
         );
     }
 
@@ -723,10 +722,12 @@ public class SimpleFinService(
             return errors;
         }
 
-        List<Transaction> userTransactions =
-        [
-            .. userAccount.Transactions.OrderByDescending(t => t.Date),
-        ];
+        var userTransactions = await SyncHelpers.ReadSyncCandidatesAsync(
+            userDataContext,
+            userAccount.ID,
+            transactionsData.Select(t => t.Id)
+        );
+        var transactionsBySyncId = userTransactions.ToLookup(t => t.SyncID ?? string.Empty);
 
         var receivedCount = transactionsData.Count();
         var createdCount = 0;
@@ -782,12 +783,7 @@ public class SimpleFinService(
                 continue;
             }
 
-            var existingTransaction = userTransactions.FirstOrDefault(t =>
-                (t.SyncID ?? string.Empty).Equals(
-                    transactionData.Id,
-                    StringComparison.InvariantCulture
-                )
-            );
+            var existingTransaction = transactionsBySyncId[transactionData.Id].FirstOrDefault();
             if (existingTransaction != null)
             {
                 // Transaction already exists.

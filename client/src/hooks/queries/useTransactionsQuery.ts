@@ -14,6 +14,7 @@ export interface useTransactionsQueryProps {
   includeHiddenAccounts?: boolean;
   includeHiddenCategory?: boolean;
   includeDeleted?: boolean;
+  uncategorizedOnly?: boolean;
   enabled?: boolean;
 }
 
@@ -22,6 +23,7 @@ export const useTransactionsQuery = ({
   includeHiddenAccounts,
   includeHiddenCategory,
   includeDeleted,
+  uncategorizedOnly,
   enabled,
 }: useTransactionsQueryProps = {}) => {
   const { request } = useAuth();
@@ -30,6 +32,7 @@ export const useTransactionsQuery = ({
     includeHiddenAccounts: includeHiddenAccounts ?? false,
     includeHiddenCategory: includeHiddenCategory ?? false,
     includeDeleted: includeDeleted ?? false,
+    uncategorizedOnly: uncategorizedOnly ?? false,
   };
 
   const createQuery = (date?: TransactionQueryDate) => {

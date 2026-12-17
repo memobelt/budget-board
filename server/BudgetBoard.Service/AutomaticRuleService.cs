@@ -138,7 +138,7 @@ public class AutomaticRuleService(
         IAutomaticRuleCreateRequest request
     )
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetCurrentUserAsync(userGuid, includeTransactions: true);
         var allCategories = TransactionCategoriesHelpers.GetAllTransactionCategories(userData);
 
         AutomaticRuleActionValidator.Validate(request.Actions, responseLocalizer);
@@ -152,13 +152,16 @@ public class AutomaticRuleService(
     /// <inheritdoc />
     public async Task RunSavedAutomaticRulesAsync(Guid userGuid)
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var rules = await ReadAutomaticRulesAsync(userGuid);
+        if (rules.Count == 0)
+        {
+            return;
+        }
+
+        var userData = await GetCurrentUserAsync(userGuid, includeTransactions: true);
         var allCategories = TransactionCategoriesHelpers.GetAllTransactionCategories(userData);
 
-        var rules = await ReadAutomaticRulesAsync(userGuid);
-        var ruleRequests = rules.Select(r => new AutomaticRuleCreateRequest(r));
-
-        foreach (var rule in ruleRequests)
+        foreach (var rule in rules.Select(r => new AutomaticRuleCreateRequest(r)))
         {
             int updatedCount = await RunAutomaticRule(userData, rule, allCategories);
             logger.LogInformation(
@@ -168,7 +171,10 @@ public class AutomaticRuleService(
         }
     }
 
-    private async Task<ApplicationUser> GetCurrentUserAsync(Guid id)
+    private async Task<ApplicationUser> GetCurrentUserAsync(
+        Guid id,
+        bool includeTransactions = false
+    )
     {
         return await UserDataServiceHelper.GetCurrentUserAsync(
             userDataContext,
@@ -177,15 +183,17 @@ public class AutomaticRuleService(
             responseLocalizer,
             id,
             users =>
-                users
-                    .Include(u => u.AutomaticRules)
-                    .ThenInclude(r => r.Conditions)
-                    .Include(u => u.AutomaticRules)
-                    .ThenInclude(r => r.Actions)
-                    .Include(u => u.TransactionCategories)
-                    .Include(u => u.Accounts)
-                    .ThenInclude(a => a.Transactions)
-                    .Include(u => u.UserSettings)
+                includeTransactions
+                    ? users
+                        .Include(u => u.TransactionCategories)
+                        .Include(u => u.Accounts)
+                        .ThenInclude(a => a.Transactions)
+                        .Include(u => u.UserSettings)
+                    : users
+                        .Include(u => u.AutomaticRules)
+                        .ThenInclude(r => r.Conditions)
+                        .Include(u => u.AutomaticRules)
+                        .ThenInclude(r => r.Actions)
         );
     }
 

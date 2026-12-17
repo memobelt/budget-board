@@ -1,0 +1,541 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="383ceb79-55ed-44a3-9f28-8e0abd5f6678" name="Changes" comment="Handle Auto Cate crash" />
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_BRANCH_BY_REPOSITORY">
+      <map>
+        <entry key="$PROJECT_DIR$" value="fix/bump-cryptography-pkcs" />
+      </map>
+    </option>
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+    <option name="RESET_MODE" value="SOFT" />
+  </component>
+  <component name="GitRewordedCommitMessages">
+    <option name="onto" value="7d4b82ea0d1251f2246d342a19cc9e38a8fba8ce" />
+  </component>
+  <component name="GithubDefaultAccount">
+    <option name="defaultAccountId" value="e7d634da-1de0-4495-bca9-3b28e6ab6d14" />
+  </component>
+  <component name="MarkdownSettingsMigration">
+    <option name="stateVersion" value="1" />
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 7
+}</component>
+  <component name="ProjectId" id="3KxNY3QZ0m6GdJfFxsPxRX7vnmV" />
+  <component name="ProjectViewState">
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;RunOnceActivity.OpenProjectViewOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
+    &quot;last_opened_file_path&quot;: &quot;/Users/memo/Projects/budget-board&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;project.propVCSSupport.Mappings&quot;
+  }
+}</component>
+  <component name="RunManager">
+    <configuration default="true" type="JetRunConfigurationType">
+      <module name="budget-board" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration default="true" type="KotlinStandaloneScriptRunConfigurationType">
+      <module name="budget-board" />
+      <option name="filePath" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+  </component>
+  <component name="SpellCheckerSettings" RuntimeDictionaries="0" Folders="0" CustomDictionaries="0" DefaultDictionary="application-level" UseSingleDictionary="true" transferred="true" />
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="383ceb79-55ed-44a3-9f28-8e0abd5f6678" name="Changes" comment="" />
+      <created>1792495303319</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1792495303319</updated>
+    </task>
+    <task id="LOCAL-00001" summary="Add rollable Everything Else Budget">
+      <option name="closed" value="true" />
+      <created>1792495635897</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1792495635897</updated>
+    </task>
+    <task id="LOCAL-00002" summary="Exclude Transfers from Expense/Income">
+      <option name="closed" value="true" />
+      <created>1792496191450</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1792496191450</updated>
+    </task>
+    <task id="LOCAL-00003" summary="Expand Transactions on click not hover">
+      <option name="closed" value="true" />
+      <created>1792496461991</created>
+      <option name="number" value="00003" />
+      <option name="presentableId" value="LOCAL-00003" />
+      <option name="project" value="LOCAL" />
+      <updated>1792496461991</updated>
+    </task>
+    <task id="LOCAL-00004" summary="Prefill AutoMapped accounts">
+      <option name="closed" value="true" />
+      <created>1792496716774</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1792496716774</updated>
+    </task>
+    <task id="LOCAL-00005" summary="Show Everything Else child items">
+      <option name="closed" value="true" />
+      <created>1792498302456</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1792498302456</updated>
+    </task>
+    <task id="LOCAL-00006" summary="Remove full category roll up, unbudgeted children remain in everything else">
+      <option name="closed" value="true" />
+      <created>1792498716164</created>
+      <option name="number" value="00006" />
+      <option name="presentableId" value="LOCAL-00006" />
+      <option name="project" value="LOCAL" />
+      <updated>1792498716164</updated>
+    </task>
+    <task id="LOCAL-00007" summary="Remove Transfers from Trends">
+      <option name="closed" value="true" />
+      <created>1792515064023</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1792515064023</updated>
+    </task>
+    <task id="LOCAL-00008" summary="Remove Transfers from Flow widget, add Everything Else for Metric widget">
+      <option name="closed" value="true" />
+      <created>1792515911222</created>
+      <option name="number" value="00008" />
+      <option name="presentableId" value="LOCAL-00008" />
+      <option name="project" value="LOCAL" />
+      <updated>1792515911222</updated>
+    </task>
+    <task id="LOCAL-00009" summary="Handle budgets starting in the negative">
+      <option name="closed" value="true" />
+      <created>1792524754467</created>
+      <option name="number" value="00009" />
+      <option name="presentableId" value="LOCAL-00009" />
+      <option name="project" value="LOCAL" />
+      <updated>1792524754467</updated>
+    </task>
+    <task id="LOCAL-00010" summary="Add rollover to Flow charts">
+      <option name="closed" value="true" />
+      <created>1792526750372</created>
+      <option name="number" value="00010" />
+      <option name="presentableId" value="LOCAL-00010" />
+      <option name="project" value="LOCAL" />
+      <updated>1792526750372</updated>
+    </task>
+    <task id="LOCAL-00011" summary="Add rollover to Flow charts">
+      <option name="closed" value="true" />
+      <created>1792526769772</created>
+      <option name="number" value="00011" />
+      <option name="presentableId" value="LOCAL-00011" />
+      <option name="project" value="LOCAL" />
+      <updated>1792526769772</updated>
+    </task>
+    <task id="LOCAL-00012" summary="Add rollover to Flow charts">
+      <option name="closed" value="true" />
+      <created>1792526827635</created>
+      <option name="number" value="00012" />
+      <option name="presentableId" value="LOCAL-00012" />
+      <option name="project" value="LOCAL" />
+      <updated>1792526827635</updated>
+    </task>
+    <task id="LOCAL-00013" summary="Show Total Income and Expenses on Transaction">
+      <option name="closed" value="true" />
+      <created>1792535964188</created>
+      <option name="number" value="00013" />
+      <option name="presentableId" value="LOCAL-00013" />
+      <option name="project" value="LOCAL" />
+      <updated>1792535964188</updated>
+    </task>
+    <task id="LOCAL-00014" summary="Quick Select Month change">
+      <option name="closed" value="true" />
+      <created>1792536549190</created>
+      <option name="number" value="00014" />
+      <option name="presentableId" value="LOCAL-00014" />
+      <option name="project" value="LOCAL" />
+      <updated>1792536549190</updated>
+    </task>
+    <task id="LOCAL-00015" summary="Quick Select Month change">
+      <option name="closed" value="true" />
+      <created>1792536565756</created>
+      <option name="number" value="00015" />
+      <option name="presentableId" value="LOCAL-00015" />
+      <option name="project" value="LOCAL" />
+      <updated>1792536565756</updated>
+    </task>
+    <task id="LOCAL-00016" summary="Fix new tag on multiple items">
+      <option name="closed" value="true" />
+      <created>1792537320050</created>
+      <option name="number" value="00016" />
+      <option name="presentableId" value="LOCAL-00016" />
+      <option name="project" value="LOCAL" />
+      <updated>1792537320050</updated>
+    </task>
+    <task id="LOCAL-00017" summary="Import tags from CSV">
+      <option name="closed" value="true" />
+      <created>1792537656771</created>
+      <option name="number" value="00017" />
+      <option name="presentableId" value="LOCAL-00017" />
+      <option name="project" value="LOCAL" />
+      <updated>1792537656771</updated>
+    </task>
+    <task id="LOCAL-00018" summary="Filter on notes">
+      <option name="closed" value="true" />
+      <created>1792537835815</created>
+      <option name="number" value="00018" />
+      <option name="presentableId" value="LOCAL-00018" />
+      <option name="project" value="LOCAL" />
+      <updated>1792537835815</updated>
+    </task>
+    <task id="LOCAL-00019" summary="Condense buttons in transactions on mobile">
+      <option name="closed" value="true" />
+      <created>1792617092675</created>
+      <option name="number" value="00019" />
+      <option name="presentableId" value="LOCAL-00019" />
+      <option name="project" value="LOCAL" />
+      <updated>1792617092675</updated>
+    </task>
+    <task id="LOCAL-00020" summary="Add Bills page">
+      <option name="closed" value="true" />
+      <created>1792617429676</created>
+      <option name="number" value="00020" />
+      <option name="presentableId" value="LOCAL-00020" />
+      <option name="project" value="LOCAL" />
+      <updated>1792617429676</updated>
+    </task>
+    <task id="LOCAL-00021" summary="Add Bills page">
+      <option name="closed" value="true" />
+      <created>1792617440181</created>
+      <option name="number" value="00021" />
+      <option name="presentableId" value="LOCAL-00021" />
+      <option name="project" value="LOCAL" />
+      <updated>1792617440181</updated>
+    </task>
+    <task id="LOCAL-00022" summary="Add Bills functionality">
+      <option name="closed" value="true" />
+      <created>1792619255964</created>
+      <option name="number" value="00022" />
+      <option name="presentableId" value="LOCAL-00022" />
+      <option name="project" value="LOCAL" />
+      <updated>1792619255964</updated>
+    </task>
+    <task id="LOCAL-00023" summary="Add account numbers to Bills">
+      <option name="closed" value="true" />
+      <created>1792621399387</created>
+      <option name="number" value="00023" />
+      <option name="presentableId" value="LOCAL-00023" />
+      <option name="project" value="LOCAL" />
+      <updated>1792621399387</updated>
+    </task>
+    <task id="LOCAL-00024" summary="Add transaction sync logging">
+      <option name="closed" value="true" />
+      <created>1792623643654</created>
+      <option name="number" value="00024" />
+      <option name="presentableId" value="LOCAL-00024" />
+      <option name="project" value="LOCAL" />
+      <updated>1792623643654</updated>
+    </task>
+    <task id="LOCAL-00025" summary="Fix Has undefined crash">
+      <option name="closed" value="true" />
+      <created>1792626102079</created>
+      <option name="number" value="00025" />
+      <option name="presentableId" value="LOCAL-00025" />
+      <option name="project" value="LOCAL" />
+      <updated>1792626102079</updated>
+    </task>
+    <task id="LOCAL-00026" summary="Clear amount from Bills">
+      <option name="closed" value="true" />
+      <created>1792628334230</created>
+      <option name="number" value="00026" />
+      <option name="presentableId" value="LOCAL-00026" />
+      <option name="project" value="LOCAL" />
+      <updated>1792628334230</updated>
+    </task>
+    <task id="LOCAL-00027" summary="Set budget amounts to current amount">
+      <option name="closed" value="true" />
+      <created>1792629391897</created>
+      <option name="number" value="00027" />
+      <option name="presentableId" value="LOCAL-00027" />
+      <option name="project" value="LOCAL" />
+      <updated>1792629391897</updated>
+    </task>
+    <task id="LOCAL-00028" summary="Set budget amounts to current amount">
+      <option name="closed" value="true" />
+      <created>1792629401074</created>
+      <option name="number" value="00028" />
+      <option name="presentableId" value="LOCAL-00028" />
+      <option name="project" value="LOCAL" />
+      <updated>1792629401074</updated>
+    </task>
+    <task id="LOCAL-00029" summary="Set budget amounts to current amount">
+      <option name="closed" value="true" />
+      <created>1792629459053</created>
+      <option name="number" value="00029" />
+      <option name="presentableId" value="LOCAL-00029" />
+      <option name="project" value="LOCAL" />
+      <updated>1792629459053</updated>
+    </task>
+    <task id="LOCAL-00030" summary="Implement New Transactions feature">
+      <option name="closed" value="true" />
+      <created>1792774297597</created>
+      <option name="number" value="00030" />
+      <option name="presentableId" value="LOCAL-00030" />
+      <option name="project" value="LOCAL" />
+      <updated>1792774297597</updated>
+    </task>
+    <task id="LOCAL-00031" summary="New Transaction Widget">
+      <option name="closed" value="true" />
+      <created>1792775215825</created>
+      <option name="number" value="00031" />
+      <option name="presentableId" value="LOCAL-00031" />
+      <option name="project" value="LOCAL" />
+      <updated>1792775215825</updated>
+    </task>
+    <task id="LOCAL-00032" summary="Transactions must be marked as seen">
+      <option name="closed" value="true" />
+      <created>1792795652115</created>
+      <option name="number" value="00032" />
+      <option name="presentableId" value="LOCAL-00032" />
+      <option name="project" value="LOCAL" />
+      <updated>1792795652115</updated>
+    </task>
+    <task id="LOCAL-00033" summary="Reconcile transactions">
+      <option name="closed" value="true" />
+      <created>1792795809482</created>
+      <option name="number" value="00033" />
+      <option name="presentableId" value="LOCAL-00033" />
+      <option name="project" value="LOCAL" />
+      <updated>1792795809482</updated>
+    </task>
+    <task id="LOCAL-00034" summary="Improve transaction logs">
+      <option name="closed" value="true" />
+      <created>1792799192074</created>
+      <option name="number" value="00034" />
+      <option name="presentableId" value="LOCAL-00034" />
+      <option name="project" value="LOCAL" />
+      <updated>1792799192074</updated>
+    </task>
+    <task id="LOCAL-00035" summary="Update Bill sortings">
+      <option name="closed" value="true" />
+      <created>1792803830170</created>
+      <option name="number" value="00035" />
+      <option name="presentableId" value="LOCAL-00035" />
+      <option name="project" value="LOCAL" />
+      <updated>1792803830170</updated>
+    </task>
+    <task id="LOCAL-00036" summary="Show rollover in Budget summary">
+      <option name="closed" value="true" />
+      <created>1792805472402</created>
+      <option name="number" value="00036" />
+      <option name="presentableId" value="LOCAL-00036" />
+      <option name="project" value="LOCAL" />
+      <updated>1792805472402</updated>
+    </task>
+    <task id="LOCAL-00037" summary="Budget alignments">
+      <option name="closed" value="true" />
+      <created>1792808326702</created>
+      <option name="number" value="00037" />
+      <option name="presentableId" value="LOCAL-00037" />
+      <option name="project" value="LOCAL" />
+      <updated>1792808326702</updated>
+    </task>
+    <task id="LOCAL-00038" summary="Make New Transactions widgets editable">
+      <option name="closed" value="true" />
+      <created>1793028518813</created>
+      <option name="number" value="00038" />
+      <option name="presentableId" value="LOCAL-00038" />
+      <option name="project" value="LOCAL" />
+      <updated>1793028518813</updated>
+    </task>
+    <task id="LOCAL-00039" summary="Show projected amounts in Everything Else">
+      <option name="closed" value="true" />
+      <created>1793035812494</created>
+      <option name="number" value="00039" />
+      <option name="presentableId" value="LOCAL-00039" />
+      <option name="project" value="LOCAL" />
+      <updated>1793035812494</updated>
+    </task>
+    <task id="LOCAL-00040" summary="Alert when SimpleFin errors">
+      <option name="closed" value="true" />
+      <created>1793049681240</created>
+      <option name="number" value="00040" />
+      <option name="presentableId" value="LOCAL-00040" />
+      <option name="project" value="LOCAL" />
+      <updated>1793049681240</updated>
+    </task>
+    <task id="LOCAL-00041" summary="Add Goals without Accounts or End dates">
+      <option name="closed" value="true" />
+      <created>1793995533594</created>
+      <option name="number" value="00041" />
+      <option name="presentableId" value="LOCAL-00041" />
+      <option name="project" value="LOCAL" />
+      <updated>1793995533594</updated>
+    </task>
+    <task id="LOCAL-00042" summary="No end dates">
+      <option name="closed" value="true" />
+      <created>1793995933363</created>
+      <option name="number" value="00042" />
+      <option name="presentableId" value="LOCAL-00042" />
+      <option name="project" value="LOCAL" />
+      <updated>1793995933363</updated>
+    </task>
+    <task id="LOCAL-00043" summary="Transactions ladder up into goals">
+      <option name="closed" value="true" />
+      <created>1793997255951</created>
+      <option name="number" value="00043" />
+      <option name="presentableId" value="LOCAL-00043" />
+      <option name="project" value="LOCAL" />
+      <updated>1793997255951</updated>
+    </task>
+    <task id="LOCAL-00044" summary="Transactions ladder up into goals">
+      <option name="closed" value="true" />
+      <created>1793997278152</created>
+      <option name="number" value="00044" />
+      <option name="presentableId" value="LOCAL-00044" />
+      <option name="project" value="LOCAL" />
+      <updated>1793997278152</updated>
+    </task>
+    <task id="LOCAL-00045" summary="Transactions ladder up into goals">
+      <option name="closed" value="true" />
+      <created>1793997313603</created>
+      <option name="number" value="00045" />
+      <option name="presentableId" value="LOCAL-00045" />
+      <option name="project" value="LOCAL" />
+      <updated>1793997313603</updated>
+    </task>
+    <task id="LOCAL-00046" summary="Remove projections once there is a matched transaction">
+      <option name="closed" value="true" />
+      <created>1794235656533</created>
+      <option name="number" value="00046" />
+      <option name="presentableId" value="LOCAL-00046" />
+      <option name="project" value="LOCAL" />
+      <updated>1794235656533</updated>
+    </task>
+    <task id="LOCAL-00047" summary="Show Everything Else widget with predictions">
+      <option name="closed" value="true" />
+      <created>1794791194958</created>
+      <option name="number" value="00047" />
+      <option name="presentableId" value="LOCAL-00047" />
+      <option name="project" value="LOCAL" />
+      <updated>1794791194958</updated>
+    </task>
+    <task id="LOCAL-00048" summary="Link out to SimpleFin">
+      <option name="closed" value="true" />
+      <created>1795014753130</created>
+      <option name="number" value="00048" />
+      <option name="presentableId" value="LOCAL-00048" />
+      <option name="project" value="LOCAL" />
+      <updated>1795014753130</updated>
+    </task>
+    <task id="LOCAL-00049" summary="Handle Auto Cate crash">
+      <option name="closed" value="true" />
+      <created>1796225861564</created>
+      <option name="number" value="00049" />
+      <option name="presentableId" value="LOCAL-00049" />
+      <option name="project" value="LOCAL" />
+      <updated>1796225861564</updated>
+    </task>
+    <option name="localTasksCounter" value="50" />
+    <servers />
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="RECENT_FILTERS">
+      <map>
+        <entry key="Branch">
+          <value>
+            <list>
+              <RecentGroup>
+                <option name="FILTER_VALUES">
+                  <option value="HEAD" />
+                </option>
+              </RecentGroup>
+              <RecentGroup>
+                <option name="FILTER_VALUES">
+                  <option value="main" />
+                </option>
+              </RecentGroup>
+            </list>
+          </value>
+        </entry>
+      </map>
+    </option>
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State>
+              <option name="FILTERS">
+                <map>
+                  <entry key="branch">
+                    <value>
+                      <list>
+                        <option value="HEAD" />
+                      </list>
+                    </value>
+                  </entry>
+                </map>
+              </option>
+            </State>
+          </value>
+        </entry>
+      </map>
+    </option>
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="Add Bills functionality" />
+    <MESSAGE value="Add account numbers to Bills" />
+    <MESSAGE value="Add transaction sync logging" />
+    <MESSAGE value="Fix Has undefined crash" />
+    <MESSAGE value="Clear amount from Bills" />
+    <MESSAGE value="Set budget amounts to current amount" />
+    <MESSAGE value="Implement New Transactions feature" />
+    <MESSAGE value="New Transaction Widget" />
+    <MESSAGE value="Transactions must be marked as seen" />
+    <MESSAGE value="Reconcile transactions" />
+    <MESSAGE value="Improve transaction logs" />
+    <MESSAGE value="Update Bill sortings" />
+    <MESSAGE value="Show rollover in Budget summary" />
+    <MESSAGE value="Budget alignments" />
+    <MESSAGE value="Make New Transactions widgets editable" />
+    <MESSAGE value="Show projected amounts in Everything Else" />
+    <MESSAGE value="Alert when SimpleFin errors" />
+    <MESSAGE value="Add Goals without accounts or end dates" />
+    <MESSAGE value="No end dates" />
+    <MESSAGE value="Transactions ladder up into goals" />
+    <MESSAGE value="Remove projections once there is a matched transaction" />
+    <MESSAGE value="Show Everything Else widget with predictions" />
+    <MESSAGE value="Link out to SimpleFin" />
+    <MESSAGE value="Handle Auto Cate crash" />
+    <MESSAGE value="Add LXC update script" />
+    <option name="LAST_COMMIT_MESSAGE" value="Handle Auto Cate crash" />
+  </component>
+  <component name="XSLT-Support.FileAssociations.UIState">
+    <expand />
+    <select />
+  </component>
+</project>

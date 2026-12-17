@@ -62,7 +62,6 @@ public class LunchFlowService(
 
         userData.LunchFlowApiKey = apiKey;
 
-        userDataContext.ApplicationUsers.Update(userData);
         await userDataContext.SaveChangesAsync();
 
         await RefreshAccountsAsync(userData.Id);
@@ -75,7 +74,6 @@ public class LunchFlowService(
 
         userData.LunchFlowApiKey = string.Empty;
 
-        userDataContext.Update(userData);
         await userDataContext.SaveChangesAsync();
 
         await RemoveLunchFlowDataAsync(userGuid);
@@ -126,15 +124,7 @@ public class LunchFlowService(
             logLocalizer,
             responseLocalizer,
             id,
-            users =>
-                users
-                    .Include(u => u.Accounts)
-                    .ThenInclude(a => a.Transactions)
-                    .Include(u => u.Accounts)
-                    .ThenInclude(a => a.Balances)
-                    .Include(u => u.Institutions)
-                    .Include(u => u.LunchFlowAccounts)
-                    .ThenInclude(a => a.LinkedAccount)
+            users => users.Include(u => u.Accounts).Include(u => u.LunchFlowAccounts)
         );
     }
 
@@ -381,10 +371,11 @@ public class LunchFlowService(
                     continue;
                 }
 
-                List<Transaction> userTransactions =
-                [
-                    .. userAccount.Transactions.OrderByDescending(t => t.Date),
-                ];
+                var userTransactions = await SyncHelpers.ReadSyncCandidatesAsync(
+                    userDataContext,
+                    userAccount.ID,
+                    lunchFlowTransactionsData.Transactions.Select(t => t.ID)
+                );
 
                 var receivedCount = lunchFlowTransactionsData.Transactions.Count();
                 var createdCount = 0;

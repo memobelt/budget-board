@@ -1,4 +1,5 @@
-﻿using BudgetBoard.Database.Data;
+﻿using System.Linq.Expressions;
+using BudgetBoard.Database.Data;
 using BudgetBoard.Database.Models;
 using BudgetBoard.Service.Helpers;
 using BudgetBoard.Service.Interfaces;
@@ -20,7 +21,11 @@ public class BalanceService(
     /// <inheritdoc />
     public async Task CreateBalancesAsync(Guid userGuid, IBalanceCreateRequest request)
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetCurrentUserAsync(
+            userGuid,
+            a => a.ID == request.AccountID,
+            b => b.Date == request.Date
+        );
         var account = GetAccountById(userData, request.AccountID);
 
         // We only want to create a balance if a balance doesn't already exist for the same date.
@@ -50,7 +55,7 @@ public class BalanceService(
         Guid accountId
     )
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetCurrentUserAsync(userGuid, a => a.ID == accountId);
         var account = GetAccountById(userData, accountId);
 
         return account.Balances.Select(b => new BalanceResponse(b)).ToList();
@@ -59,7 +64,10 @@ public class BalanceService(
     /// <inheritdoc />
     public async Task UpdateBalanceAsync(Guid userGuid, IBalanceUpdateRequest request)
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetCurrentUserAsync(
+            userGuid,
+            a => a.Balances.Any(b => b.ID == request.ID)
+        );
         var balance = GetBalanceById(userData, request.ID);
         var account = GetAccountById(userData, balance.AccountID);
 
@@ -87,22 +95,30 @@ public class BalanceService(
     /// <inheritdoc />
     public async Task DeleteBalanceAsync(Guid userGuid, Guid guid)
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetCurrentUserAsync(userGuid, a => a.Balances.Any(b => b.ID == guid));
         var balance = GetBalanceById(userData, guid);
 
         userDataContext.Balances.Remove(balance);
         await userDataContext.SaveChangesAsync();
     }
 
-    private async Task<ApplicationUser> GetCurrentUserAsync(Guid id)
+    private async Task<ApplicationUser> GetCurrentUserAsync(
+        Guid id,
+        Expression<Func<Account, bool>> accounts,
+        Expression<Func<Balance, bool>>? balances = null
+    )
     {
+        balances ??= _ => true;
         return await UserDataServiceHelper.GetCurrentUserAsync(
             userDataContext,
             logger,
             logLocalizer,
             responseLocalizer,
             id,
-            users => users.Include(u => u.Accounts).ThenInclude(a => a.Balances)
+            users =>
+                users
+                    .Include(u => u.Accounts.AsQueryable().Where(accounts))
+                    .ThenInclude(a => a.Balances.AsQueryable().Where(balances))
         );
     }
 

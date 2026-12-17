@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using BudgetBoard.Database.Data;
 using BudgetBoard.Database.Models;
 using BudgetBoard.Service.Helpers;
@@ -28,16 +29,15 @@ public class RecurringRuleService(
     )
     {
         ValidateRequest(request);
-        var userData = await GetCurrentUserAsync(userGuid);
+        var ids = (transactionIDs ?? []).Distinct().ToList();
+        var userData = await GetCurrentUserAsync(userGuid, t => ids.Contains(t.ID));
         var foundAccount =
             userData.Accounts.FirstOrDefault(a => a.ID == request.AccountID)
             ?? throw new BudgetBoardServiceException(
                 responseLocalizer["RecurringRuleAccountNotFoundError"]
             );
 
-        var transactions = (transactionIDs ?? Enumerable.Empty<Guid>())
-            .Distinct()
-            .Select(transactionID => GetTransactionById(userData, transactionID))
+        var transactions = ids.Select(transactionID => GetTransactionById(userData, transactionID))
             .ToList();
         foreach (var transaction in transactions)
         {
@@ -155,7 +155,10 @@ public class RecurringRuleService(
         // matching transaction pays it.
         var rangeStart = monthStart;
 
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetCurrentUserAsync(
+            userGuid,
+            t => t.Date >= monthStart && t.Date <= monthEnd
+        );
         var rules = userData
             .RecurringRules.Where(rule =>
                 rule.IsActive
@@ -238,11 +241,30 @@ public class RecurringRuleService(
             return;
         }
 
-        var userData = await GetCurrentUserAsync(userGuid);
-        var rules = userData
-            .RecurringRules.Where(rule => rule.IsActive && rule.AccountID == transaction.AccountID)
-            .Where(rule => !IsExcludedBudgetCategory(rule.Category))
+        // This runs for every transaction that is added or edited, so it only loads the payments of
+        // the few rules in the same category.
+        var rules = (
+            await userDataContext
+                .RecurringRules.Where(rule =>
+                    rule.UserID == userGuid
+                    && rule.IsActive
+                    && rule.AccountID == transaction.AccountID
+                )
+                .ToListAsync()
+        )
+            .Where(rule =>
+                !IsExcludedBudgetCategory(rule.Category) && HasSameCategory(rule, transaction)
+            )
             .ToList();
+        if (rules.Count == 0)
+        {
+            return;
+        }
+
+        var ruleIDs = rules.Select(rule => (Guid?)rule.ID).ToList();
+        await userDataContext
+            .Transactions.Where(t => ruleIDs.Contains(t.RecurringRuleID))
+            .LoadAsync();
 
         // A rule on the same account with the same category and subcategory matches when the
         // name matches or the amount is exactly the same. When several do, the same name wins,
@@ -286,6 +308,8 @@ public class RecurringRuleService(
         var matchingRule = matchingRules[0];
         transaction.RecurringRuleID = matchingRule.ID;
         transaction.RecurringRule = matchingRule;
+        // The next transaction in the same batch has to see that this due date is taken.
+        matchingRule.Transactions.Add(transaction);
     }
 
     public async Task AssignTransactionsAsync(
@@ -294,16 +318,11 @@ public class RecurringRuleService(
         IEnumerable<Guid> transactionIDs
     )
     {
-        var userData = await GetCurrentUserAsync(userGuid);
-        var rule =
-            userData.RecurringRules.FirstOrDefault(r => r.ID == recurringRuleID)
-            ?? throw new BudgetBoardServiceException(
-                responseLocalizer["RecurringRuleNotFoundError"]
-            );
+        var ids = transactionIDs.Distinct().ToList();
+        var userData = await GetCurrentUserAsync(userGuid, t => ids.Contains(t.ID));
+        var rule = GetRecurringRuleById(userData, recurringRuleID);
 
-        var transactions = transactionIDs
-            .Distinct()
-            .Select(transactionID => GetTransactionById(userData, transactionID))
+        var transactions = ids.Select(transactionID => GetTransactionById(userData, transactionID))
             .ToList();
 
         foreach (var transaction in transactions)
@@ -333,7 +352,7 @@ public class RecurringRuleService(
 
     public async Task UnassignTransactionAsync(Guid userGuid, Guid transactionID)
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetCurrentUserAsync(userGuid, t => t.ID == transactionID);
         var transaction = GetTransactionById(userData, transactionID);
 
         transaction.RecurringRuleID = null;
@@ -342,8 +361,18 @@ public class RecurringRuleService(
         await userDataContext.SaveChangesAsync();
     }
 
-    private async Task<ApplicationUser> GetCurrentUserAsync(Guid id)
+    /// <summary>
+    /// Loads the user's accounts, and their recurring rules with the transactions linked to them.
+    /// </summary>
+    /// <param name="otherTransactions">
+    /// Which transactions to load besides the linked ones; none by default.
+    /// </param>
+    private async Task<ApplicationUser> GetCurrentUserAsync(
+        Guid id,
+        Expression<Func<Transaction, bool>>? otherTransactions = null
+    )
     {
+        otherTransactions ??= _ => false;
         return await UserDataServiceHelper.GetCurrentUserAsync(
             userDataContext,
             logger,
@@ -357,7 +386,7 @@ public class RecurringRuleService(
                     .Include(u => u.RecurringRules)
                     .ThenInclude(r => r.Transactions)
                     .Include(u => u.Accounts)
-                    .ThenInclude(a => a.Transactions)
+                    .ThenInclude(a => a.Transactions.AsQueryable().Where(otherTransactions))
         );
     }
 
@@ -650,12 +679,15 @@ public class RecurringRuleService(
     /// relabels the same charge from one month to the next).
     /// </summary>
     private static bool IsSameCharge(RecurringRule rule, Transaction transaction) =>
-        AreEqual(rule.Category, transaction.Category)
-        && AreEqual(rule.Subcategory, transaction.Subcategory)
+        HasSameCategory(rule, transaction)
         && (
             IsNameMatch(rule.MerchantName, transaction.MerchantName)
             || GetForecastAmount(rule) == transaction.Amount
         );
+
+    private static bool HasSameCategory(RecurringRule rule, Transaction transaction) =>
+        AreEqual(rule.Category, transaction.Category)
+        && AreEqual(rule.Subcategory, transaction.Subcategory);
 
     /// <summary>
     /// The same name, or the rule's name found inside the transaction's, ignoring case, spaces

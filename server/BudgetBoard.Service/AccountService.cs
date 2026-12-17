@@ -51,9 +51,18 @@ public class AccountService(
     /// <inheritdoc />
     public async Task<IReadOnlyList<IAccountResponse>> ReadAccountsAsync(Guid userGuid)
     {
-        var userData = await GetCurrentUserAsync(userGuid);
-        var accounts = userData.Accounts.ToList();
-        return accounts.OrderBy(a => a.Index).Select(a => new AccountResponse(a)).ToList();
+        var userData = await GetCurrentUserAsync(
+            userGuid,
+            users =>
+                users
+                    .AsNoTracking()
+                    .Include(u => u.Accounts)
+                    .ThenInclude(a => a.Balances.OrderByDescending(b => b.Date).Take(1))
+        );
+        return userData
+            .Accounts.OrderBy(a => a.Index)
+            .Select(a => new AccountResponse(a))
+            .ToList();
     }
 
     /// <inheritdoc />
@@ -106,7 +115,7 @@ public class AccountService(
         bool deleteTransactions = false
     )
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetCurrentUserAsync(userGuid, IncludeHistory);
         var account = GetAccountById(userData, accountGuid);
 
         var utcNow = nowProvider.UtcNow;
@@ -164,7 +173,7 @@ public class AccountService(
         bool restoreTransactions = false
     )
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetCurrentUserAsync(userGuid, IncludeHistory);
         var account = GetAccountById(userData, accountGuid);
 
         account.Deleted = null;
@@ -202,7 +211,7 @@ public class AccountService(
     /// <inheritdoc />
     public async Task PermanentlyDeleteAccountAsync(Guid userGuid, Guid accountGuid)
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetCurrentUserAsync(userGuid, IncludeHistory);
         var account = GetAccountById(userData, accountGuid);
         if (account.Deleted == null)
         {
@@ -218,7 +227,19 @@ public class AccountService(
         await userDataContext.SaveChangesAsync();
     }
 
-    private async Task<ApplicationUser> GetCurrentUserAsync(Guid id)
+    private static IQueryable<ApplicationUser> IncludeHistory(IQueryable<ApplicationUser> users) =>
+        users
+            .Include(u => u.Accounts)
+            .ThenInclude(a => a.Transactions)
+            .Include(u => u.Accounts)
+            .ThenInclude(a => a.Balances)
+            .Include(u => u.Accounts)
+            .ThenInclude(a => a.Institution);
+
+    private async Task<ApplicationUser> GetCurrentUserAsync(
+        Guid id,
+        Func<IQueryable<ApplicationUser>, IQueryable<ApplicationUser>>? includeQuery = null
+    )
     {
         return await UserDataServiceHelper.GetCurrentUserAsync(
             userDataContext,
@@ -226,17 +247,8 @@ public class AccountService(
             logLocalizer,
             responseLocalizer,
             id,
-            users =>
-                users
-                    .Include(u => u.Accounts)
-                    .ThenInclude(a => a.Transactions)
-                    .Include(u => u.Accounts)
-                    .ThenInclude(a => a.Balances)
-                    .Include(u => u.Accounts)
-                    .ThenInclude(a => a.Institution)
-                    .Include(u => u.Institutions)
-                    .Include(u => u.LunchFlowAccounts)
-                    .Include(u => u.SimpleFinAccounts)
+            includeQuery
+                ?? (users => users.Include(u => u.Accounts).Include(u => u.Institutions))
         );
     }
 

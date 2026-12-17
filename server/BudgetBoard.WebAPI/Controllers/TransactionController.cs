@@ -45,7 +45,8 @@ public class TransactionController(
         int? month,
         bool includeHiddenAccounts,
         bool includeHiddenCategory,
-        bool includeDeleted
+        bool includeDeleted,
+        bool uncategorizedOnly
     )
     {
         return await HandleRequestAsync(async () =>
@@ -64,7 +65,8 @@ public class TransactionController(
                     month,
                     includeHiddenAccounts,
                     includeHiddenCategory,
-                    includeDeleted
+                    includeDeleted,
+                    uncategorizedOnly
                 )
             );
         });

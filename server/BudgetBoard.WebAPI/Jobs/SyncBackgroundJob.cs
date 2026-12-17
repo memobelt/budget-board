@@ -26,14 +26,9 @@ public class SyncBackgroundJob(
         CancellationToken cancellationToken
     )
     {
-        var users = _userDataContext
-            .ApplicationUsers.Include(user => user.Accounts)
-            .ThenInclude(a => a.Transactions)
-            .Include(user => user.Accounts)
-            .ThenInclude(a => a.Balances)
-            .Include(user => user.Institutions)
-            .AsSplitQuery()
-            .ToList();
+        var users = await _userDataContext
+            .ApplicationUsers.Select(user => new { user.Id, user.Email })
+            .ToListAsync(cancellationToken);
 
         foreach (var user in users)
         {
@@ -59,6 +54,9 @@ public class SyncBackgroundJob(
                     _logLocalizer["SyncBackgroundJobErrorLog", user.Email ?? string.Empty]
                 );
             }
+
+            // Don't carry one user's data, or changes that failed to save, over to the next user.
+            _userDataContext.ChangeTracker.Clear();
         }
     }
 }

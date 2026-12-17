@@ -6,6 +6,7 @@ import {
   manualTransactionSource,
   uncategorizedTransactionCategory,
 } from "~/models/transaction";
+import { toDateString } from "./datetime";
 import { areStringsEqual } from "./utils";
 import { getIsParentCategory } from "./category";
 import dayjs from "~/shared/dayjs";
@@ -28,59 +29,28 @@ export const sortTransactions = (
   sortValue: Sorts,
   sortDirection: SortDirection,
 ): ITransaction[] => {
+  const direction = sortDirection === SortDirection.Decending ? -1 : 1;
+  const sortByText = (getText: (transaction: ITransaction) => string) =>
+    transactions.sort(
+      (a, b) =>
+        direction *
+        getText(a)
+          .toLocaleLowerCase()
+          .localeCompare(getText(b).toLocaleLowerCase()),
+    );
+
   switch (sortValue) {
     case Sorts.Date:
-      return sortDirection === SortDirection.Decending
-        ? transactions.sort(
-            (a, b) => dayjs(b.date).valueOf() - dayjs(a.date).valueOf(),
-          )
-        : transactions.sort(
-            (a, b) => dayjs(a.date).valueOf() - dayjs(b.date).valueOf(),
-          );
+      return sortByText((t) => t.date);
     case Sorts.Merchant:
-      return sortDirection === SortDirection.Decending
-        ? transactions.sort((a, b) =>
-            (b.merchantName ?? "")
-              .toLocaleLowerCase()
-              .localeCompare((a.merchantName ?? "").toLocaleLowerCase()),
-          )
-        : transactions.sort((a, b) =>
-            (a.merchantName ?? "")
-              .toLocaleLowerCase()
-              .localeCompare((b.merchantName ?? "").toLocaleLowerCase()),
-          );
+      return sortByText((t) => t.merchantName ?? "");
     case Sorts.Category:
-      return sortDirection === SortDirection.Decending
-        ? transactions.sort((a, b) =>
-            (b.subcategory === null || b.subcategory === ""
-              ? (b.category ?? uncategorizedTransactionCategory)
-              : (b.subcategory ?? uncategorizedTransactionCategory)
-            )
-              .toLocaleLowerCase()
-              .localeCompare(
-                (a.subcategory === null || a.subcategory === ""
-                  ? (a.category ?? uncategorizedTransactionCategory)
-                  : (a.subcategory ?? uncategorizedTransactionCategory)
-                ).toLocaleLowerCase(),
-              ),
-          )
-        : transactions.sort((a, b) =>
-            (a.subcategory === null || a.subcategory === ""
-              ? (a.category ?? uncategorizedTransactionCategory)
-              : (a.subcategory ?? uncategorizedTransactionCategory)
-            )
-              .toLocaleLowerCase()
-              .localeCompare(
-                (b.subcategory === null || b.subcategory === ""
-                  ? (b.category ?? uncategorizedTransactionCategory)
-                  : (b.subcategory ?? uncategorizedTransactionCategory)
-                ).toLocaleLowerCase(),
-              ),
-          );
+      return sortByText(
+        (t) =>
+          t.subcategory || (t.category ?? uncategorizedTransactionCategory),
+      );
     case Sorts.Amount:
-      return sortDirection === SortDirection.Decending
-        ? transactions.sort((a, b) => (a.amount < b.amount ? 1 : -1))
-        : transactions.sort((a, b) => (a.amount > b.amount ? 1 : -1));
+      return transactions.sort((a, b) => direction * (a.amount - b.amount));
     default:
       return transactions;
   }
@@ -200,21 +170,20 @@ export const getFilteredTransactions = (
     )
       ? ""
       : filters.category;
+    const field = getIsParentCategory(filters.category, transactionCategories)
+      ? "category"
+      : "subcategory";
     filteredTransactions = filteredTransactions.filter((t) =>
-      getIsParentCategory(filters.category, transactionCategories)
-        ? areStringsEqual(t.category ?? "", filterCategory)
-        : areStringsEqual(t.subcategory ?? "", filterCategory),
+      areStringsEqual(t[field] ?? "", filterCategory),
     );
   }
-  if (filters.dateRange?.at(0)) {
-    filteredTransactions = filteredTransactions.filter((t) =>
-      dayjs(t.date).isSameOrAfter(dayjs(filters.dateRange.at(0)!), "day"),
-    );
+  if (filters.dateRange?.[0]) {
+    const start = toDateString(filters.dateRange[0]);
+    filteredTransactions = filteredTransactions.filter((t) => t.date >= start);
   }
-  if (filters.dateRange?.at(1)) {
-    filteredTransactions = filteredTransactions.filter((t) =>
-      dayjs(t.date).isSameOrBefore(dayjs(filters.dateRange.at(1)!), "day"),
-    );
+  if (filters.dateRange?.[1]) {
+    const end = toDateString(filters.dateRange[1]);
+    filteredTransactions = filteredTransactions.filter((t) => t.date <= end);
   }
   if (filters.merchantName && filters.merchantName.length > 0) {
     filteredTransactions = filteredTransactions.filter((t) =>
@@ -305,29 +274,20 @@ export const getDeletedTransactions = (
 export const getMonthsWithTransactions = (
   transactions: ITransaction[],
 ): Date[] =>
-  Array.from(
-    new Set(
-      transactions.map((transaction) =>
-        dayjs(transaction.date).startOf("month").valueOf(),
-      ),
-    ),
-  )
-    .sort((a, b) => a - b)
-    .map((time) => new Date(time));
+  [...new Set(transactions.map(({ date }) => date.slice(0, 7)))]
+    .sort()
+    .map((month) => dayjs(`${month}-01`).toDate());
 
 export const buildTimeToMonthlyTotalsMap = (
   months: Date[],
   transactions: ITransaction[],
-): Map<number, number> => {
-  const map = new Map<number, number>();
-  months.forEach((month: Date) => {
-    const total = transactions
-      .filter((t) => dayjs(t.date).isSame(month, "month"))
-      .reduce((n, { amount }) => n + amount, 0);
-    map.set(month.getTime(), total);
-  });
-  return map;
-};
+): Map<number, number> =>
+  new Map(
+    months.map((month) => [
+      month.getTime(),
+      sumTransactionAmounts(getTransactionsForMonth(transactions, month)),
+    ]),
+  );
 
 /**
  * Retrieves transactions for a specific month and year based on the provided date.
@@ -342,10 +302,10 @@ export const buildTimeToMonthlyTotalsMap = (
 export const getTransactionsForMonth = (
   transactionData: ITransaction[],
   date: Date,
-): ITransaction[] =>
-  transactionData.filter((t: ITransaction) =>
-    dayjs(t.date).isSame(date, "month"),
-  );
+): ITransaction[] => {
+  const month = dayjs(date).format("YYYY-MM");
+  return transactionData.filter((t) => t.date.startsWith(month));
+};
 
 export interface RollingTotalSpendingPerDay {
   day: number;
@@ -354,8 +314,7 @@ export interface RollingTotalSpendingPerDay {
 
 /**
  * Calculates daily cumulative spending for a specified month, excluding "Income."
- * Transactions are sorted by date, their amounts are subtracted from a running total,
- * and missing days carry over the previous day's total.
+ * Days without transactions carry over the previous day's total.
  *
  * @param {ITransaction[]} transactionsForMonth - The month's transactions
  * @param {number} endDate - The last day of the month
@@ -365,75 +324,22 @@ export const getRollingTotalSpendingForMonth = (
   transactionsForMonth: ITransaction[],
   endDate: number,
 ): RollingTotalSpendingPerDay[] => {
-  const rollingTotalSpendingPerDay: RollingTotalSpendingPerDay[] = [];
-
-  const sortedSpending = transactionsForMonth
+  const spendingByDay = new Map<number, number>();
+  transactionsForMonth
     .filter((t) => !areStringsEqual(t.category ?? "", "Income"))
-    .sort((a, b) => dayjs(a.date).valueOf() - dayjs(b.date).valueOf());
+    .forEach(({ date, amount }) => {
+      const day = Number(date.slice(8, 10));
+      // Spending is stored as negative amounts, but it should count up.
+      spendingByDay.set(day, (spendingByDay.get(day) ?? 0) - amount);
+    });
 
   let total = 0;
-  const summedTransactionsPerMonth = sortedSpending.reduce(
-    (result: RollingTotalSpendingPerDay[], transaction: ITransaction) => {
-      const foundDay = result.find(
-        (t) => t.day === dayjs(transaction.date).date(),
-      );
-
-      // Transactions are negative and we want spending to be positive,
-      // so instead of multiplying by a negative, just subtract from total.
-      total -= transaction.amount;
-
-      if (foundDay == null) {
-        const newDay: RollingTotalSpendingPerDay = {
-          day: dayjs(transaction.date).date(),
-          amount: total,
-        };
-        result.push(newDay);
-      } else {
-        foundDay.amount = total;
-      }
-      return result;
-    },
-    [],
-  );
-
-  // If it is the current month, we need to continue the rolling total
-  for (let dayItr = 1; dayItr <= endDate; dayItr++) {
-    const amount = summedTransactionsPerMonth.find((t) => t.day === dayItr);
-    const dayAmount: RollingTotalSpendingPerDay = {
-      day: dayItr,
-      amount: 0,
-    };
-    if (!amount) {
-      if (dayItr > 1) {
-        // If there are no transactions for a day, we should just roll over the previous day.
-        dayAmount.amount = rollingTotalSpendingPerDay[dayItr - 2]!.amount;
-      }
-      rollingTotalSpendingPerDay.push(dayAmount);
-    } else {
-      rollingTotalSpendingPerDay.push(amount);
-    }
-  }
-
-  return rollingTotalSpendingPerDay;
+  return Array.from({ length: endDate }, (_, index) => {
+    const day = index + 1;
+    total += spendingByDay.get(day) ?? 0;
+    return { day, amount: total };
+  });
 };
-
-/**
- * Retrieves transactions for a specific category.
- *
- * The function filters the given transaction array, matching only those
- * whose category or subcategory matches the provided categoryValue.
- *
- * @param {ITransaction[]} transactions - Array of transaction objects.
- * @param {string} categoryValue - The category to match.
- * @returns {ITransaction[]} An array of transactions for the specified category.
- */
-export const getTransactionsByCategory = (
-  transactions: ITransaction[],
-  categoryValue: string,
-) =>
-  transactions.filter((t: ITransaction) =>
-    areStringsEqual(t.category ?? "", categoryValue),
-  );
 
 /**
  * Builds a map of total transaction amounts keyed by category or subcategory.

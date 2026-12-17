@@ -1754,6 +1754,24 @@ public class RecurringRuleServiceTests
     }
 
     [Fact]
+    public async Task MatchTransactionAsync_ShouldOnlyMatchOnePaymentPerDueDateInTheSameBatch()
+    {
+        var helper = new TestHelper();
+        var account = AddAccount(helper);
+        var rule = AddRule(helper, account, amount: 100);
+        var first = AddTransaction(helper, account, new DateOnly(2026, 8, 1), 100);
+        var second = AddTransaction(helper, account, new DateOnly(2026, 8, 20), 100);
+        var service = CreateService(helper, new DateOnly(2026, 8, 20));
+
+        // Nothing is saved in between, like when editing several transactions at once.
+        await service.MatchTransactionAsync(helper.demoUser.Id, first);
+        await service.MatchTransactionAsync(helper.demoUser.Id, second);
+
+        first.RecurringRuleID.Should().Be(rule.ID);
+        second.RecurringRuleID.Should().BeNull();
+    }
+
+    [Fact]
     public async Task MatchTransactionAsync_ShouldPreferTheRuleWithTheSameName()
     {
         var helper = new TestHelper();

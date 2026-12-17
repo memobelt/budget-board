@@ -20,10 +20,14 @@ public class AutomaticTransactionCategorizerService(
     IStringLocalizer<LogStrings> logLocalizer
 ) : IAutomaticTransactionCategorizerService
 {
+    // Loading the model takes far longer than using it, so it is kept for as long as this service
+    // is: one request, sync or import.
+    private (long ObjectId, AutomaticTransactionCategorizerHelper Model)? _loadedModel;
+
     /// <inheritdoc />
     public async Task TrainCategorizerAsync(Guid userGuid, ITrainAutoCategorizerRequest request)
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetCurrentUserAsync(userGuid, includeTransactions: true);
         var userSettings = userData.UserSettings;
         if (userSettings == null)
         {
@@ -64,6 +68,7 @@ public class AutomaticTransactionCategorizerService(
         // The ML model is serialized and stored as a large object in the database. If the user already has a model, it will be overwritten.
         long objectId = userSettings.AutoCategorizerModelOID ?? 0;
         objectId = await largeObjectStore.WriteLargeObjectAsync(objectId, mlModel);
+        _loadedModel = null;
 
         userSettings.AutoCategorizerModelOID = objectId;
         userSettings.AutoCategorizerLastTrained = DateOnly.FromDateTime(nowProvider.Now);
@@ -75,7 +80,7 @@ public class AutomaticTransactionCategorizerService(
 
     public async Task AutoCategorizeTransactionAsync(Guid userGuid, Transaction transaction)
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetCurrentUserAsync(userGuid, includeTransactions: false);
 
         // Categorization is a convenience. If the ML model can't be loaded or run (e.g. a
         // runtime/assembly problem or a corrupt stored model), leave the transaction
@@ -103,12 +108,7 @@ public class AutomaticTransactionCategorizerService(
         Transaction transaction
     )
     {
-        var autoCategorizer =
-            await AutomaticTransactionCategorizerHelper.CreateAutoCategorizerAsync(
-                largeObjectStore,
-                userData
-            );
-        var allCategories = TransactionCategoriesHelpers.GetAllTransactionCategories(userData);
+        var autoCategorizer = await GetAutoCategorizerAsync(userData);
 
         if (
             autoCategorizer is not null
@@ -138,7 +138,10 @@ public class AutomaticTransactionCategorizerService(
             if (PredictionProbability >= minimumProbabilityPercentage / 100f)
             {
                 (transaction.Category, transaction.Subcategory) =
-                    TransactionCategoriesHelpers.GetFullCategory(PredictionCategory, allCategories);
+                    TransactionCategoriesHelpers.GetFullCategory(
+                        PredictionCategory,
+                        TransactionCategoriesHelpers.GetAllTransactionCategories(userData)
+                    );
             }
             else
             {
@@ -157,7 +160,32 @@ public class AutomaticTransactionCategorizerService(
         }
     }
 
-    private async Task<ApplicationUser> GetCurrentUserAsync(Guid id)
+    private async Task<AutomaticTransactionCategorizerHelper?> GetAutoCategorizerAsync(
+        ApplicationUser userData
+    )
+    {
+        if (
+            userData.UserSettings is { EnableAutoCategorizer: true } settings
+            && _loadedModel is var (objectId, model)
+            && objectId == settings.AutoCategorizerModelOID
+        )
+        {
+            return model;
+        }
+
+        var loadedModel = await AutomaticTransactionCategorizerHelper.CreateAutoCategorizerAsync(
+            largeObjectStore,
+            userData
+        );
+        if (loadedModel is not null)
+        {
+            _loadedModel = (userData.UserSettings!.AutoCategorizerModelOID!.Value, loadedModel);
+        }
+
+        return loadedModel;
+    }
+
+    private async Task<ApplicationUser> GetCurrentUserAsync(Guid id, bool includeTransactions)
     {
         return await UserDataServiceHelper.GetCurrentUserAsync(
             userDataContext,
@@ -166,10 +194,12 @@ public class AutomaticTransactionCategorizerService(
             responseLocalizer,
             id,
             users =>
-                users
-                    .Include(u => u.Accounts)
-                    .ThenInclude(a => a.Transactions)
-                    .Include(u => u.UserSettings)
+                includeTransactions
+                    ? users
+                        .Include(u => u.Accounts)
+                        .ThenInclude(a => a.Transactions)
+                        .Include(u => u.UserSettings)
+                    : users.Include(u => u.UserSettings).Include(u => u.TransactionCategories)
         );
     }
 }

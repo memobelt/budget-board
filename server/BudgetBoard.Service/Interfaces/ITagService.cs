@@ -27,7 +27,7 @@ public interface ITagService
     /// </summary>
     /// <param name="transaction">The transaction whose tags should be removed.</param>
     /// <returns>The unique identifiers of the tags removed from the transaction.</returns>
-    Task<IReadOnlyCollection<Guid>> RemoveAllTagsAsync(Transaction transaction);
+    IReadOnlyCollection<Guid> RemoveAllTags(Transaction transaction);
 
     /// <summary>
     /// Marks the specified tags for deletion when they are no longer associated with a transaction.

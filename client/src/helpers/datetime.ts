@@ -148,16 +148,19 @@ export const getMonthAndYearDateString = (
 /**
  * Returns an array of unique dates from an array of Date objects.
  *
- * The function filters the provided dates array, comparing the index of each
- * date to the first index of that date. If the indexes match, the date is unique.
- *
  * @param {DateString[]} dates - Array of DateString objects from which to extract unique dates.
  * @returns {DateString[]} An array containing the unique dates from the provided dates.
  */
-export const getUniqueDates = (dates: DateString[]): DateString[] =>
-  dates.filter(
-    (date, index, array) => array.findIndex((d) => d === date) === index,
-  );
+export const getUniqueDates = (dates: DateString[]): DateString[] => [
+  ...new Set(dates),
+];
+
+/**
+ * Formats a date as "YYYY-MM-DD", the way the API sends dates. Dates in this form can be compared
+ * as text, which is much faster than parsing each one when there are thousands.
+ */
+export const toDateString = (date: Date | string): DateString =>
+  dayjs(date).format(mantineDateFormat);
 
 /**
  * Determines whether two Date objects represent the same calendar day.

@@ -31,7 +31,7 @@ public class TransactionService(
         bool deferSave = false
     )
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetUserWithAccountsAsync(userGuid, [request.AccountID]);
         await CreateTransactionAsync(userData, request, deferSave);
     }
 
@@ -114,12 +114,12 @@ public class TransactionService(
         int? month,
         bool includeHiddenAccounts,
         bool includeHiddenCategory,
-        bool includeDeleted
+        bool includeDeleted,
+        bool uncategorizedOnly = false
     )
     {
-        var userData = await GetCurrentUserAsync(userGuid);
-
-        var transactions = userData.Accounts.SelectMany(t => t.Transactions);
+        await GetUserAsync(userGuid);
+        var transactions = QueryTransactions(userGuid);
 
         if (!includeDeleted)
         {
@@ -128,7 +128,7 @@ public class TransactionService(
 
         if (!includeHiddenAccounts)
         {
-            transactions = transactions.Where(t => t.Account!.HideTransactions is false);
+            transactions = transactions.Where(t => !t.Account!.HideTransactions);
         }
 
         if (!includeHiddenCategory)
@@ -136,6 +136,11 @@ public class TransactionService(
             transactions = transactions.Where(t =>
                 t.Category != TransactionCategoriesConstants.HideFromBudgetsCategory
             );
+        }
+
+        if (uncategorizedOnly)
+        {
+            transactions = transactions.Where(t => string.IsNullOrEmpty(t.Category));
         }
 
         if (year != null)
@@ -147,30 +152,32 @@ public class TransactionService(
             transactions = transactions.Where(t => t.Date.Month == month);
         }
 
-        return transactions
-            .OrderByDescending(t => t.Date)
-            .Select(t => new TransactionResponse(t))
-            .ToList();
+        return ToResponses(
+            await transactions
+                .OrderByDescending(t => t.Date)
+                .ThenBy(t => t.AccountID)
+                .ThenBy(t => t.Created)
+                .ToListAsync()
+        );
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ITransactionResponse>> ReadNewTransactionsAsync(Guid userGuid)
     {
-        var userData = await GetCurrentUserAsync(userGuid);
-        var newSince = userData.NewTransactionsSince;
+        var newSince = (await GetUserAsync(userGuid)).NewTransactionsSince;
 
-        return userData
-            .Accounts.Where(a => a.HideTransactions is false)
-            .SelectMany(a => a.Transactions)
-            .Where(t =>
-                t.Deleted == null
-                && t.Source != TransactionSource.Manual
-                && t.Created > newSince
-            )
-            .OrderByDescending(t => t.Date)
-            .ThenByDescending(t => t.Created)
-            .Select(t => new TransactionResponse(t))
-            .ToList();
+        return ToResponses(
+            await QueryTransactions(userGuid)
+                .Where(t =>
+                    !t.Account!.HideTransactions
+                    && t.Deleted == null
+                    && t.Source != TransactionSource.Manual
+                    && t.Created > newSince
+                )
+                .OrderByDescending(t => t.Date)
+                .ThenByDescending(t => t.Created)
+                .ToListAsync()
+        );
     }
 
     /// <inheritdoc />
@@ -180,9 +187,13 @@ public class TransactionService(
         bool deferSave = false
     )
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var requestList = requests.ToList();
+        var userData = await GetUserWithTransactionsAsync(
+            userGuid,
+            requestList.Select(request => request.ID)
+        );
         var removedTagIds = new HashSet<Guid>();
-        foreach (var request in requests)
+        foreach (var request in requestList)
         {
             var transaction = GetTransactionByID(userData, request.ID);
             var originalAmount = transaction.Amount;
@@ -245,13 +256,12 @@ public class TransactionService(
 
             await recurringRuleService.MatchTransactionAsync(userData.Id, transaction);
 
-            UpdateBalancesForEditedTransaction(
-                transaction,
-                originalAmount,
-                originalDate,
-                finalAmount,
-                finalDate
-            );
+            if (transaction.Account!.Source == AccountSource.Manual)
+            {
+                SubtractAmountFromBalances(transaction, originalAmount, originalDate);
+                CreateBalanceForDateIfNotExists(transaction.Account, finalDate);
+                AddAmountToBalances(transaction, finalAmount, finalDate);
+            }
         }
 
         await tagService.DeleteOrphanedTagsAsync(userData.Id, removedTagIds);
@@ -259,22 +269,6 @@ public class TransactionService(
         if (!deferSave)
         {
             await userDataContext.SaveChangesAsync();
-        }
-
-        void UpdateBalancesForEditedTransaction(
-            Transaction transaction,
-            decimal originalAmount,
-            DateOnly originalDate,
-            decimal finalAmount,
-            DateOnly finalDate
-        )
-        {
-            if (transaction.Account!.Source == AccountSource.Manual)
-            {
-                SubtractAmountFromBalances(transaction, originalAmount, originalDate);
-                CreateBalanceForDateIfNotExists(transaction.Account, finalDate);
-                AddAmountToBalances(transaction, finalAmount, finalDate);
-            }
         }
     }
 
@@ -285,10 +279,10 @@ public class TransactionService(
         bool deferSave = false
     )
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var uniqueTransactionIds = transactionIds.Distinct().ToList();
+        var userData = await GetUserWithTransactionsAsync(userGuid, uniqueTransactionIds);
         var removedTagIds = new HashSet<Guid>();
 
-        var uniqueTransactionIds = transactionIds.Distinct().ToList();
         var linksToRemove = new HashSet<TransactionLink>();
         foreach (var transactionId in uniqueTransactionIds)
         {
@@ -303,7 +297,7 @@ public class TransactionService(
             transaction.Deleted = nowProvider.UtcNow;
             transaction.Category = null;
             transaction.Subcategory = null;
-            removedTagIds.UnionWith(await tagService.RemoveAllTagsAsync(transaction));
+            removedTagIds.UnionWith(tagService.RemoveAllTags(transaction));
 
             if (transaction.Account!.Source == AccountSource.Manual)
             {
@@ -328,9 +322,9 @@ public class TransactionService(
         bool deferSave = false
     )
     {
-        var userData = await GetCurrentUserAsync(userGuid);
-
         var uniqueTransactionIds = transactionIds.Distinct().ToList();
+        var userData = await GetUserWithTransactionsAsync(userGuid, uniqueTransactionIds);
+
         foreach (var transactionId in uniqueTransactionIds)
         {
             var transaction = GetTransactionByID(userData, transactionId);
@@ -356,7 +350,7 @@ public class TransactionService(
         ITransactionSplitRequest transactionSplitRequest
     )
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetUserWithTransactionsAsync(userGuid, [transactionSplitRequest.ID]);
         var transaction = GetTransactionByID(userData, transactionSplitRequest.ID);
 
         if (GetTransactionLink(transaction) != null)
@@ -411,7 +405,7 @@ public class TransactionService(
         int dateWindowDays = DefaultLinkCandidateDateWindowDays
     )
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetUserWithTransactionsAsync(userGuid, [transactionID]);
         var transaction = GetTransactionByID(userData, transactionID);
 
         if (transaction.Deleted != null || transaction.Account?.Deleted != null)
@@ -419,37 +413,43 @@ public class TransactionService(
             throw new BudgetBoardServiceException(responseLocalizer["TransactionLinkDeletedError"]);
         }
 
-        var linkedTransactionIDs = await userDataContext
-            .TransactionLinks.Select(link => link.SourceTransactionID)
-            .Concat(userDataContext.TransactionLinks.Select(link => link.TargetTransactionID))
-            .ToHashSetAsync();
-
-        if (linkedTransactionIDs.Contains(transaction.ID))
+        if (await HasTransactionLinkAsync(transaction.ID))
         {
             throw new BudgetBoardServiceException(
                 responseLocalizer["TransactionAlreadyLinkedError"]
             );
         }
 
+        if (transaction.Amount == 0)
+        {
+            return [];
+        }
+
         var boundedDateWindow = Math.Clamp(dateWindowDays, 0, 365);
-        return userData
-            .Accounts.SelectMany(account => account.Transactions)
+        var earliestDate = transaction.Date.AddDays(-boundedDateWindow);
+        var latestDate = transaction.Date.AddDays(boundedDateWindow);
+        var candidates = await QueryTransactions(userGuid)
             .Where(candidate =>
-                candidate.ID != transaction.ID
-                && candidate.Deleted == null
-                && candidate.Account?.Deleted == null
+                candidate.Deleted == null
+                && candidate.Account!.Deleted == null
                 && candidate.AccountID != transaction.AccountID
-                && AreOppositeAmounts(transaction.Amount, candidate.Amount)
-                && Math.Abs(candidate.Date.DayNumber - transaction.Date.DayNumber)
-                    <= boundedDateWindow
-                && !linkedTransactionIDs.Contains(candidate.ID)
+                && candidate.Amount == -transaction.Amount
+                && candidate.Date >= earliestDate
+                && candidate.Date <= latestDate
+                && candidate.SourceTransactionLink == null
+                && candidate.TargetTransactionLink == null
             )
-            .OrderBy(candidate => Math.Abs(candidate.Date.DayNumber - transaction.Date.DayNumber))
-            .ThenBy(candidate => candidate.Account!.Name)
-            .ThenBy(candidate => candidate.MerchantName)
-            .ThenBy(candidate => candidate.ID)
-            .Select(candidate => (ITransactionResponse)new TransactionResponse(candidate))
-            .ToList();
+            .ToListAsync();
+
+        return ToResponses(
+            candidates
+                .OrderBy(candidate =>
+                    Math.Abs(candidate.Date.DayNumber - transaction.Date.DayNumber)
+                )
+                .ThenBy(candidate => candidate.Account!.Name)
+                .ThenBy(candidate => candidate.MerchantName)
+                .ThenBy(candidate => candidate.ID)
+        );
     }
 
     /// <inheritdoc />
@@ -458,7 +458,10 @@ public class TransactionService(
         ITransactionLinkRequest request
     )
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetUserWithTransactionsAsync(
+            userGuid,
+            [request.TransactionID, request.LinkedTransactionID]
+        );
         var sourceTransaction = GetTransactionByID(userData, request.TransactionID);
         var targetTransaction = GetTransactionByID(userData, request.LinkedTransactionID);
 
@@ -571,7 +574,7 @@ public class TransactionService(
         Guid transactionID
     )
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetUserWithTransactionsAsync(userGuid, [transactionID]);
         var transaction = GetTransactionByID(userData, transactionID);
         var link =
             await userDataContext
@@ -585,6 +588,10 @@ public class TransactionService(
             ?? throw new BudgetBoardServiceException(
                 responseLocalizer["TransactionNotLinkedError"]
             );
+        userData = await GetUserWithTransactionsAsync(
+            userGuid,
+            [link.SourceTransactionID, link.TargetTransactionID]
+        );
         var linkedTransaction = GetTransactionByID(
             userData,
             link.SourceTransactionID == transactionID
@@ -629,12 +636,21 @@ public class TransactionService(
     /// <inheritdoc />
     public async Task ImportTransactionsAsync(Guid userGuid, ITransactionImportRequest request)
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetUserWithAccountsAsync(
+            userGuid,
+            request.AccountNameToIDMap.Select(a => a.AccountID)
+        );
         var allCategories = TransactionCategoriesHelpers.GetAllTransactionCategories(userData);
-        var transactionIds = userData
-            .Accounts.SelectMany(account => account.Transactions)
+        var importedIds = request
+            .Transactions.Select(transaction => transaction.ID)
+            .OfType<Guid>()
+            .ToList();
+        var transactionIds = await userDataContext
+            .Transactions.Where(transaction =>
+                transaction.Account!.UserID == userGuid && importedIds.Contains(transaction.ID)
+            )
             .Select(transaction => transaction.ID)
-            .ToHashSet();
+            .ToHashSetAsync();
 
         foreach (var transaction in request.Transactions)
         {
@@ -703,18 +719,74 @@ public class TransactionService(
                 .Where(tag => tag.Length > 0)
                 .ToList();
 
-    private async Task<ApplicationUser> GetCurrentUserAsync(Guid id)
-    {
-        return await UserDataServiceHelper.GetCurrentUserAsync(
+    /// <summary>
+    /// The user's transactions with everything a <see cref="TransactionResponse"/> shows.
+    /// </summary>
+    private IQueryable<Transaction> QueryTransactions(Guid userGuid) =>
+        userDataContext
+            .Transactions.AsNoTracking()
+            .Include(t => t.Account)
+            .Include(t => t.TransactionTags)
+                .ThenInclude(transactionTag => transactionTag.Tag)
+            .Include(t => t.SourceTransactionLink!.TargetTransaction!.Account)
+            .Include(t => t.TargetTransactionLink!.SourceTransaction!.Account)
+            .AsSplitQuery()
+            .Where(t => t.Account!.UserID == userGuid);
+
+    private static List<ITransactionResponse> ToResponses(IEnumerable<Transaction> transactions) =>
+        [.. transactions.Select(t => new TransactionResponse(t))];
+
+    private Task<ApplicationUser> GetUserAsync(
+        Guid id,
+        Func<IQueryable<ApplicationUser>, IQueryable<ApplicationUser>>? includeQuery = null
+    ) =>
+        UserDataServiceHelper.GetCurrentUserAsync(
             userDataContext,
             logger,
             logLocalizer,
             responseLocalizer,
             id,
+            includeQuery ?? (users => users)
+        );
+
+    /// <summary>
+    /// Loads the user with only the given accounts, for adding transactions to them. Balances are
+    /// only adjusted for manual accounts, so only those are loaded.
+    /// </summary>
+    private Task<ApplicationUser> GetUserWithAccountsAsync(Guid id, IEnumerable<Guid> accountIDs)
+    {
+        var ids = accountIDs.Distinct().ToList();
+        return GetUserAsync(
+            id,
             users =>
                 users
-                    .Include(u => u.Accounts)
-                    .ThenInclude(a => a.Transactions)
+                    .Include(u => u.Accounts.Where(a => ids.Contains(a.ID)))
+                    .ThenInclude(a =>
+                        a.Balances.Where(b => b.Account!.Source == AccountSource.Manual)
+                    )
+                    .Include(u => u.UserSettings)
+                    .Include(u => u.TransactionCategories)
+        );
+    }
+
+    /// <summary>
+    /// Loads the user with only the given transactions, their accounts and the transactions they
+    /// are linked to, because loading the whole history takes far longer than the change itself.
+    /// </summary>
+    private Task<ApplicationUser> GetUserWithTransactionsAsync(
+        Guid id,
+        IEnumerable<Guid> transactionIDs
+    )
+    {
+        var ids = transactionIDs.Distinct().ToList();
+        return GetUserAsync(
+            id,
+            users =>
+                users
+                    .Include(u =>
+                        u.Accounts.Where(a => a.Transactions.Any(t => ids.Contains(t.ID)))
+                    )
+                    .ThenInclude(a => a.Transactions.Where(t => ids.Contains(t.ID)))
                     .ThenInclude(t => t.TransactionTags)
                     .ThenInclude(transactionTag => transactionTag.Tag)
                     .Include(u => u.Accounts)
@@ -728,8 +800,9 @@ public class TransactionService(
                     .ThenInclude(link => link!.SourceTransaction)
                     .ThenInclude(transaction => transaction!.Account)
                     .Include(u => u.Accounts)
-                    .ThenInclude(a => a.Balances)
-                    .Include(u => u.UserSettings)
+                    .ThenInclude(a =>
+                        a.Balances.Where(b => b.Account!.Source == AccountSource.Manual)
+                    )
                     .Include(u => u.TransactionCategories)
                     .Include(u => u.Goals)
         );

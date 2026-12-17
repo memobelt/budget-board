@@ -5,10 +5,6 @@ import {
   HeadingText,
   Pagination,
 } from "@teelur/budget-board-ui";
-import {
-  getTransactionsByCategory,
-  getVisibleTransactions,
-} from "~/helpers/transactions";
 import { ITransaction } from "~/models/transaction";
 import React from "react";
 import { useTransactionCategories } from "~/providers/TransactionCategoryProvider/TransactionCategoryProvider";
@@ -26,23 +22,16 @@ const UncategorizedTransactionsWidget = (): React.ReactNode => {
   const { t } = useTranslation();
   const { allTransactionCategories: transactionCategories } =
     useTransactionCategories();
-  const transactionsQuery = useTransactionsQuery();
-
-  const sortedFilteredTransactions = React.useMemo(
-    () =>
-      getVisibleTransactions(
-        getTransactionsByCategory(transactionsQuery.data ?? [], ""),
-      ).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
-    [transactionsQuery.data],
-  );
+  const transactionsQuery = useTransactionsQuery({ uncategorizedOnly: true });
+  const transactions = transactionsQuery.data;
 
   const currentPageTransactions = React.useMemo(
     () =>
-      sortedFilteredTransactions.slice(
+      transactions.slice(
         (activePage - 1) * itemsPerPage,
         (activePage - 1) * itemsPerPage + itemsPerPage,
       ),
-    [sortedFilteredTransactions, activePage, itemsPerPage],
+    [transactions, activePage, itemsPerPage],
   );
 
   const onToggleSelect = (id: string) =>
@@ -66,7 +55,7 @@ const UncategorizedTransactionsWidget = (): React.ReactNode => {
       return <Skeleton h="100%" radius="md" />;
     }
 
-    if (sortedFilteredTransactions.length === 0) {
+    if (transactions.length === 0) {
       return (
         <BodyText tone="muted" size="sm" ta="center">
           {t("no_uncategorized_transactions")}
@@ -129,14 +118,12 @@ const UncategorizedTransactionsWidget = (): React.ReactNode => {
             style={{ flex: "1 1 0", minHeight: 0 }}
           >
             {getWidgetContent()}
-            {sortedFilteredTransactions.length > itemsPerPage && (
+            {transactions.length > itemsPerPage && (
               <Pagination
                 size="sm"
                 value={activePage}
                 onChange={setPage}
-                total={Math.ceil(
-                  sortedFilteredTransactions.length / itemsPerPage,
-                )}
+                total={Math.ceil(transactions.length / itemsPerPage)}
               />
             )}
           </Stack>

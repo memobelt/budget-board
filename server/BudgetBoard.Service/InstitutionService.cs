@@ -112,7 +112,7 @@ public class InstitutionService(
                 users
                     .Include(u => u.Institutions)
                     .ThenInclude(i => i.Accounts)
-                    .ThenInclude(a => a.Balances)
+                    .ThenInclude(a => a.Balances.OrderByDescending(b => b.Date).Take(1))
         );
     }
 

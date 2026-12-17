@@ -66,7 +66,7 @@ public class TransactionCategoryService(
         ITransactionCategoryUpdateRequest request
     )
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetCurrentUserAsync(userGuid, includeUses: true);
         var transactionCategory = GetTransactionCategoryById(userData, request.ID);
         var allTransactionCategories = TransactionCategoriesHelpers.GetAllTransactionCategories(
             userData
@@ -223,7 +223,7 @@ public class TransactionCategoryService(
     /// <inheritdoc />
     public async Task ClearBuiltInTransactionCategoryReferencesAsync(Guid userGuid)
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetCurrentUserAsync(userGuid, includeUses: true);
         var transactions = userData.Accounts.SelectMany(a => a.Transactions);
         var builtInCategoryValues = new HashSet<string>(
             TransactionCategoriesConstants.DefaultTransactionCategories.Select(category =>
@@ -250,7 +250,7 @@ public class TransactionCategoryService(
     /// <inheritdoc />
     public async Task DeleteTransactionCategoryAsync(Guid userGuid, Guid guid)
     {
-        var userData = await GetCurrentUserAsync(userGuid);
+        var userData = await GetCurrentUserAsync(userGuid, includeUses: true);
         var transactionCategory = GetTransactionCategoryById(userData, guid);
         var allTransactionCategories = TransactionCategoriesHelpers.GetAllTransactionCategories(
             userData
@@ -318,7 +318,10 @@ public class TransactionCategoryService(
         }
     }
 
-    private async Task<ApplicationUser> GetCurrentUserAsync(Guid id)
+    /// <param name="includeUses">
+    /// Whether to also load everything that can use a category: transactions, budgets and rules.
+    /// </param>
+    private async Task<ApplicationUser> GetCurrentUserAsync(Guid id, bool includeUses = false)
     {
         return await UserDataServiceHelper.GetCurrentUserAsync(
             userDataContext,
@@ -327,15 +330,20 @@ public class TransactionCategoryService(
             responseLocalizer,
             id,
             users =>
-                users
+            {
+                users = users
                     .Include(u => u.TransactionCategories)
                     .Include(u => u.TransactionCategoryIcons)
-                    .Include(u => u.Accounts)
-                    .ThenInclude(a => a.Transactions)
-                    .Include(u => u.Budgets)
-                    .Include(u => u.AutomaticRules)
-                    .ThenInclude(r => r.Actions)
-                    .Include(u => u.UserSettings)
+                    .Include(u => u.UserSettings);
+                return includeUses
+                    ? users
+                        .Include(u => u.Accounts)
+                        .ThenInclude(a => a.Transactions)
+                        .Include(u => u.Budgets)
+                        .Include(u => u.AutomaticRules)
+                        .ThenInclude(r => r.Actions)
+                    : users;
+            }
         );
     }
 

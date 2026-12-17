@@ -53,6 +53,7 @@ public interface ITransactionService
     /// <param name="includeHiddenAccounts">If true, includes transactions from hidden accounts in the response.</param>
     /// <param name="includeHiddenCategory">If true, includes transactions from hidden categories in the response.</param>
     /// <param name="includeDeleted">If true, includes deleted transactions in the response.</param>
+    /// <param name="uncategorizedOnly">If true, only returns transactions without a category.</param>
     /// <returns>A collection of transaction details sorted by date in descending order.</returns>
     Task<IReadOnlyList<ITransactionResponse>> ReadTransactionsAsync(
         Guid userGuid,
@@ -60,7 +61,8 @@ public interface ITransactionService
         int? month,
         bool includeHiddenAccounts,
         bool includeHiddenCategory,
-        bool includeDeleted
+        bool includeDeleted,
+        bool uncategorizedOnly = false
     );
 
     /// <summary>

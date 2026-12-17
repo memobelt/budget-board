@@ -23,6 +23,34 @@ public class TagService(
         IEnumerable<string>? removeTags
     )
     {
+        // Every lookup in the change tracker below would otherwise first check all loaded rows for
+        // changes, which adds up when tagging many transactions. Tags are always added and removed
+        // through the context, so there is nothing to find.
+        var changeTracker = userDataContext.ChangeTracker;
+        var autoDetectChanges = changeTracker.AutoDetectChangesEnabled;
+        changeTracker.AutoDetectChangesEnabled = false;
+        try
+        {
+            return await ApplyTagChangesWithoutDetectionAsync(
+                userGuid,
+                transaction,
+                addTags,
+                removeTags
+            );
+        }
+        finally
+        {
+            changeTracker.AutoDetectChangesEnabled = autoDetectChanges;
+        }
+    }
+
+    private async Task<IReadOnlyCollection<Guid>> ApplyTagChangesWithoutDetectionAsync(
+        Guid userGuid,
+        Transaction transaction,
+        IEnumerable<string>? addTags,
+        IEnumerable<string>? removeTags
+    )
+    {
         var additions = NormalizeValues(addTags);
         var removals = NormalizeValues(removeTags);
         var overlappingValues = additions.Keys.Intersect(removals.Keys).ToList();
@@ -63,10 +91,14 @@ public class TagService(
             .Select(link => link.Tag!.NormalizedValue)
             .ToHashSet(StringComparer.Ordinal);
 
+        var newValues = additions.Keys.Where(value => !currentValues.Contains(value)).ToList();
+        if (newValues.Count == 0)
+        {
+            return linksToRemove.Select(link => link.TagID).ToHashSet();
+        }
+
         var tagsByNormalizedValue = await userDataContext
-            .Tags.Where(tag =>
-                tag.UserID == userGuid && additions.Keys.Contains(tag.NormalizedValue)
-            )
+            .Tags.Where(tag => tag.UserID == userGuid && newValues.Contains(tag.NormalizedValue))
             .ToDictionaryAsync(tag => tag.NormalizedValue, StringComparer.Ordinal);
 
         // Tags created earlier in the same save (e.g. when tagging several transactions at once)
@@ -78,7 +110,7 @@ public class TagService(
                 .Where(entry =>
                     entry.State == EntityState.Added
                     && entry.Entity.UserID == userGuid
-                    && additions.ContainsKey(entry.Entity.NormalizedValue)
+                    && newValues.Contains(entry.Entity.NormalizedValue)
                 )
                 .Select(entry => entry.Entity)
         )
@@ -86,19 +118,14 @@ public class TagService(
             tagsByNormalizedValue.TryAdd(pendingTag.NormalizedValue, pendingTag);
         }
 
-        foreach (var (normalizedValue, displayValue) in additions)
+        foreach (var normalizedValue in newValues)
         {
-            if (currentValues.Contains(normalizedValue))
-            {
-                continue;
-            }
-
             if (!tagsByNormalizedValue.TryGetValue(normalizedValue, out var tag))
             {
                 tag = new Tag
                 {
                     UserID = userGuid,
-                    Value = displayValue,
+                    Value = additions[normalizedValue],
                     NormalizedValue = normalizedValue,
                 };
                 userDataContext.Tags.Add(tag);
@@ -119,21 +146,11 @@ public class TagService(
         return linksToRemove.Select(link => link.TagID).ToHashSet();
     }
 
-    public async Task<IReadOnlyCollection<Guid>> RemoveAllTagsAsync(Transaction transaction)
+    public IReadOnlyCollection<Guid> RemoveAllTags(Transaction transaction)
     {
         var links = transaction.TransactionTags.ToList();
-        if (links.Count == 0)
-        {
-            links = await userDataContext
-                .TransactionTags.Where(link => link.TransactionID == transaction.ID)
-                .ToListAsync();
-        }
-
         userDataContext.TransactionTags.RemoveRange(links);
-        foreach (var link in links)
-        {
-            transaction.TransactionTags.Remove(link);
-        }
+        transaction.TransactionTags.Clear();
 
         return links.Select(link => link.TagID).ToHashSet();
     }

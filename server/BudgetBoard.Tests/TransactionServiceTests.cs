@@ -431,6 +431,40 @@ public class TransactionServiceTests
     }
 
     [Fact]
+    public async Task ReadTransactionsAsync_WhenUncategorizedOnly_ShouldOnlyReturnTransactionsWithoutACategory()
+    {
+        // Arrange
+        var helper = new TestHelper();
+        var transactionService = CreateTransactionService(helper);
+
+        var account = new AccountFaker(helper.demoUser.Id).Generate();
+        var transactions = new TransactionFaker([account.ID]).Generate(4);
+        transactions.ForEach(t => t.Deleted = null);
+        (transactions[0].Category, transactions[0].Date) = (null, new DateOnly(2025, 1, 1));
+        (transactions[1].Category, transactions[1].Date) = ("", new DateOnly(2026, 1, 1));
+        transactions[2].Category = "Groceries";
+        (transactions[3].Category, transactions[3].Deleted) = (null, DateTime.UtcNow);
+        account.Transactions = transactions;
+
+        helper.UserDataContext.Accounts.Add(account);
+        helper.UserDataContext.SaveChanges();
+
+        // Act
+        var result = await transactionService.ReadTransactionsAsync(
+            helper.demoUser.Id,
+            null,
+            null,
+            false,
+            false,
+            false,
+            uncategorizedOnly: true
+        );
+
+        // Assert
+        result.Select(t => t.ID).Should().Equal(transactions[1].ID, transactions[0].ID);
+    }
+
+    [Fact]
     public async Task ReadTransactionsAsync_WhenYearIsProvided_ShouldReturnTransactionsForYear()
     {
         // Arrange

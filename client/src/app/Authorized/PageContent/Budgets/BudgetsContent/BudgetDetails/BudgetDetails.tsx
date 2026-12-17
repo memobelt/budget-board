@@ -38,7 +38,8 @@ const BudgetDetails = (props: BudgetDetailsProps): React.ReactNode => {
   const { allTransactionCategories, getCategoryType } =
     useTransactionCategories();
   const { isPrivacyModeEnabled } = usePrivacyMode();
-  const transactionsQuery = useTransactionsQuery();
+  // This is the whole history, so it's only loaded once it's needed.
+  const transactionsQuery = useTransactionsQuery({ enabled: props.isOpen });
   const forecastQueries = useRecurringForecastQueries({
     months: props.months,
     enabled: props.isOpen && props.months.length > 0,
@@ -90,28 +91,20 @@ const BudgetDetails = (props: BudgetDetailsProps): React.ReactNode => {
       !props.category ||
       getIsParentCategory(props.category, allTransactionCategories)
     ) {
-      return areStringsEqual(
-        transaction.category ?? "",
-        props.category ?? "",
-      );
+      return areStringsEqual(transaction.category ?? "", props.category ?? "");
     }
-    return areStringsEqual(
-      transaction.subcategory ?? "",
-      props.category,
-    );
+    return areStringsEqual(transaction.subcategory ?? "", props.category);
   };
 
   const transactionsForCategory = (transactionsQuery.data ?? [])
-    .filter((transaction) =>
-      chartMonthKeys.has(dayjs(transaction.date).format("YYYY-MM")),
-    )
+    .filter((transaction) => chartMonthKeys.has(transaction.date.slice(0, 7)))
     .filter(isTransactionForCategory);
 
   const transactionsForCategoryForSelectedMonths = (
     transactionsQuery.data ?? []
   )
     .filter((transaction) =>
-      selectedMonthKeys.has(dayjs(transaction.date).format("YYYY-MM")),
+      selectedMonthKeys.has(transaction.date.slice(0, 7)),
     )
     .filter(isTransactionForCategory);
 

@@ -8,23 +8,13 @@ import ChartTooltip from "~/components/Charts/ChartTooltip/ChartTooltip";
 import { useSensitiveAmountFormatter } from "~/hooks/useSensitiveAmountFormatter";
 import { useTranslation } from "react-i18next";
 import { useLocale } from "~/providers/LocaleProvider/LocaleProvider";
-import { chartColors } from "~/helpers/charts";
-import { DateString } from "~/helpers/datetime";
-import { buildValueChartData, IItem, IValue } from "./helpers/valueChart";
-
-/**
- * Builds the series for the value chart.
- * @param items
- * @returns An array of objects containing the item ID, name, and color to use.
- */
-const buildValueChartSeries = (items: IItem[]) =>
-  items.map((item: IItem) => {
-    return {
-      name: item.id,
-      label: item.name,
-      color: chartColors[items.indexOf(item) % chartColors.length] ?? "gray.6",
-    };
-  });
+import { DateString, toDateString } from "~/helpers/datetime";
+import {
+  buildValueChartData,
+  buildValueChartSeries,
+  IItem,
+  IValue,
+} from "./helpers/valueChart";
 
 interface ValueChartProps {
   items: IItem[];
@@ -45,19 +35,13 @@ const ValueChart = (props: ValueChartProps): React.ReactNode => {
     return formatSensitiveAmount(value, SignDisplay.Auto, undefined, 0);
   };
 
-  const sortedChartValues = React.useMemo(() => {
-    const startDate: Date = props.dateRange[0]
-      ? dayjs(props.dateRange[0]).toDate()
-      : dayjs().subtract(1, "month").toDate();
-    const endDate: Date = props.dateRange[1]
-      ? dayjs(props.dateRange[1]).toDate()
-      : dayjs().toDate();
+  const chartValues = React.useMemo(() => {
+    const start = toDateString(
+      props.dateRange[0] ?? dayjs().subtract(1, "month").toDate(),
+    );
+    const end = toDateString(props.dateRange[1] ?? new Date());
 
-    return props.values
-      .filter((value) =>
-        dayjs(value.date).isBetween(startDate, endDate, "date", "[]"),
-      )
-      .sort((a, b) => dayjs(a.date).diff(dayjs(b.date)));
+    return props.values.filter(({ date }) => date >= start && date <= end);
   }, [props.values, props.dateRange, dayjs]);
 
   const dateLabelFormatter = React.useCallback(
@@ -84,7 +68,7 @@ const ValueChart = (props: ValueChartProps): React.ReactNode => {
       h={400}
       w="100%"
       data={buildValueChartData(
-        sortedChartValues,
+        chartValues,
         dateLabelFormatter,
         props.invertYAxis,
       )}
