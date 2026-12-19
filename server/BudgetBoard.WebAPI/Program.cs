@@ -42,6 +42,7 @@ builder.Services.AddCors(options =>
             policy.WithOrigins(clientAddress);
             policy.AllowAnyHeader();
             policy.AllowAnyMethod();
+            // Logins use a cookie, which browsers only send to another origin if this is allowed.
             policy.AllowCredentials();
         }
     );
@@ -95,6 +96,7 @@ builder.Services.AddDbContext<UserDataContext>(o =>
         )
         .AddInterceptors(new StringSanitizationInterceptor())
 );
+// The same DbContext, but only showing the methods the auto-categorizer needs.
 builder.Services.AddScoped<ILargeObjectStore>(sp => sp.GetRequiredService<UserDataContext>());
 builder.Services.AddScoped<DatabaseMigrationRunner>();
 

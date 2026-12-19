@@ -77,6 +77,8 @@ public class GoalService(
             Name = request.Name,
             CompleteDate = request.CompleteDate,
             Amount = request.Amount,
+            // Progress is counted from this amount, so 0 includes the money already in the
+            // accounts.
             InitialAmount = request.ApplyExistingBalanceTowardsGoal ? 0.0M : runningBalance,
             MonthlyContribution = monthlyContribution,
             Accounts = accounts,
@@ -427,6 +429,7 @@ public class GoalService(
             {
                 if (goal.Amount == 0)
                 {
+                    // Paying off a debt: the loan payment formula, solved for the number of months.
                     numberOfMonthsLeftWithInterest = Math.Ceiling(
                         Math.Log(
                             (double)(
@@ -442,6 +445,8 @@ public class GoalService(
                 }
                 else
                 {
+                    // Saving up: the number of months until the balance and the contributions, both
+                    // earning interest, reach the goal.
                     numberOfMonthsLeftWithInterest = Math.Ceiling(
                         Math.Log(
                             (double)(
@@ -509,7 +514,6 @@ public class GoalService(
 
         var monthlyPaymentsWithoutInterest = amountLeft / numberOfMonthsLeft;
 
-        // For now, we will just apply this to loans.
         if (includeInterest)
         {
             var monthlyInterestRate = CalculateAverageInterestRate(goal) / 12;
@@ -519,6 +523,7 @@ public class GoalService(
             {
                 if (goal.Amount == 0)
                 {
+                    // Paying off a debt: the standard loan payment formula.
                     monthlyPaymentsWithInterest =
                         amountLeft
                         * (
@@ -537,6 +542,8 @@ public class GoalService(
                 }
                 else
                 {
+                    // Saving up: how much to add each month so that, with interest, the balance
+                    // reaches the goal in time.
                     monthlyPaymentsWithInterest =
                         (
                             monthlyInterestRate
@@ -651,6 +658,10 @@ public class GoalService(
         return percentComplete > 100.0M ? 100.0M : percentComplete;
     }
 
+    /// <summary>
+    /// The average yearly interest rate of the goal's accounts. Larger balances count for more, and
+    /// accounts without interest are left out.
+    /// </summary>
     private static decimal CalculateAverageInterestRate(Goal goal)
     {
         var weightedInterestRates = new List<decimal>();

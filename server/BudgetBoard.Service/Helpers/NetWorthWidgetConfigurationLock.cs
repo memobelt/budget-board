@@ -2,6 +2,10 @@ using System.Collections.Concurrent;
 
 namespace BudgetBoard.Service.Helpers;
 
+/// <summary>
+/// A lock per widget. A widget's configuration is one JSON string that is rewritten as a whole, so
+/// this makes edits to the same widget take turns. It only works within one server process.
+/// </summary>
 public static class NetWorthWidgetConfigurationLock
 {
     internal sealed class LockEntry
@@ -12,6 +16,7 @@ public static class NetWorthWidgetConfigurationLock
         }
 
         public SemaphoreSlim Semaphore { get; }
+        // How many callers hold or are waiting for the lock. At 0, it can be removed.
         public int ActiveCount;
     }
 
@@ -50,6 +55,7 @@ public static class NetWorthWidgetConfigurationLock
                 return;
             }
 
+            // Another thread already removed this entry, or replaced it with a new one.
             if (
                 !Locks.TryGetValue(widgetSettingsId, out var currentEntry)
                 || !ReferenceEquals(currentEntry, lockEntry)

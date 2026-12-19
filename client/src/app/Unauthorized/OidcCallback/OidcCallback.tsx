@@ -28,6 +28,8 @@ const OidcCallback = (): React.ReactNode => {
     React.useContext<AuthContextValue>(AuthContext);
   const navigate = useNavigate();
 
+  // The code from the provider only works once, but React runs effects twice
+  // during development (see StrictMode in main.tsx).
   const hasProcessed = React.useRef(false);
 
   const clearOidcState = (stateValue: string | null): void => {

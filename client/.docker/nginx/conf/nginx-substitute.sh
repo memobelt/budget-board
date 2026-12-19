@@ -1,5 +1,7 @@
 #!/bin/sh
 # Make sure your end of line is LF. Otherwise this will cause issues.
+# envsubst replaces every $variable, including nginx's own. The template writes
+# those as ${DOLLAR}name, which turns into $name here.
 export DOLLAR="$"
 envsubst < default.conf.template > /etc/nginx/conf.d/default.conf
 

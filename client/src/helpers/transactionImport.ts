@@ -39,6 +39,7 @@ const normalizeForMatching = (name: string): string =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
+/** All pairs of neighbouring letters, e.g. "cash" gives "ca", "as", "sh". */
 const getBigrams = (text: string): string[] => {
   const compact = text.replace(/ /g, "");
   const bigrams: string[] = [];
@@ -91,6 +92,7 @@ export const getAccountNameSimilarity = (
     const index = remaining.indexOf(bigram);
     if (index !== -1) {
       sharedBigrams++;
+      // Use up the match, so a repeated pair isn't counted too often.
       remaining.splice(index, 1);
     }
   });
@@ -133,6 +135,10 @@ interface DuplicateFilterResult {
   duplicateMatchFields: Map<number, TransactionImportDuplicateField[]>;
 }
 
+/**
+ * Separates imported rows that are already saved from new ones. A row is a
+ * duplicate when it matches a saved transaction on every field the user chose.
+ */
 export const filterImportedTransactionDuplicates = (
   importedTransactions: ITransactionImportTableData[],
   existingTransactions: ITransaction[],
@@ -192,6 +198,8 @@ export const filterImportedTransactionDuplicates = (
     };
   }
 
+  // Joins the compared fields into one key. Looking rows up by key is much
+  // faster than comparing each one with every saved transaction.
   const makeKey = (
     transaction: ITransaction | ITransactionImportTableData,
     isImported: boolean,
@@ -207,6 +215,8 @@ export const filterImportedTransactionDuplicates = (
     }
     if (filterOptions.category) {
       if (isImported) {
+        // A file has one category column, while saved transactions have a
+        // category and a subcategory, so split it the same way.
         const importedCategory = importedTransaction.category ?? "";
         const isParent = getIsParentCategory(
           importedCategory,
@@ -252,6 +262,7 @@ export const filterImportedTransactionDuplicates = (
   const filteredTransactions: ITransactionImportTableData[] = [];
   for (const importedTransaction of importedTransactions) {
     const candidates = existingIndex.get(makeKey(importedTransaction, true));
+    // The key only narrows down the candidates, so compare the real values too.
     const matched = candidates?.find((existingTransaction) => {
       if (
         filterOptions.account &&

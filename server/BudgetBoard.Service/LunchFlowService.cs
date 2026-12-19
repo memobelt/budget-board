@@ -135,6 +135,7 @@ public class LunchFlowService(
 
         foreach (var lunchFlowAccount in userData.LunchFlowAccounts.ToList())
         {
+            // The linked account and its history are kept. It just becomes a manual account.
             var linkedAccount = userData.Accounts.SingleOrDefault(a =>
                 a.ID == lunchFlowAccount.LinkedAccountId
             );
@@ -240,6 +241,7 @@ public class LunchFlowService(
                         Currency = lunchFlowAccount.Currency,
                         Status = lunchFlowAccount.Status,
                         Balance = lunchFlowAccountBalancesData.Balance.Amount,
+                        // LunchFlow doesn't say when the balance is from, so use the current time.
                         BalanceDate = (int)((DateTimeOffset)nowProvider.UtcNow).ToUnixTimeSeconds(),
                     }
                 );
@@ -462,6 +464,7 @@ public class LunchFlowService(
                     LogTransaction(transaction, "new", transaction.Amount);
                 }
 
+                // New transactions were saved as they were created, but the links weren't.
                 if (matchedCount > 0)
                 {
                     await userDataContext.SaveChangesAsync();

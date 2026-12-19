@@ -4,6 +4,7 @@ import dayjs from "~/shared/dayjs";
 import { getCurrencySymbol } from "~/helpers/currency";
 import { useUserSettingsQuery } from "~/hooks/queries/useUserSettingsQuery";
 
+// Our language codes and the matching names in dayjs.
 const localeMap: Record<string, string> = {
   "en-us": "en",
   de: "de",
@@ -81,6 +82,7 @@ export const LocaleProvider = ({
     const dateFormat =
       userDateFormat && userDateFormat !== "default" ? userDateFormat : "L";
 
+    // Format an example number to find out which separators the language uses.
     const formatter = new Intl.NumberFormat(dayjsLocale);
     const parts = formatter.formatToParts(1234.56);
 

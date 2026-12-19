@@ -11,6 +11,10 @@ using Microsoft.Extensions.Logging;
 
 namespace BudgetBoard.Service;
 
+/// <summary>
+/// Fills the demo site with a sample user. This deletes ALL users and their data first, and only
+/// runs when DEMO_MODE is on.
+/// </summary>
 public class DemoSeedService(
     ILogger<DemoSeedService> logger,
     UserDataContext userDataContext,
@@ -374,7 +378,7 @@ public class DemoSeedService(
                 }
             }
 
-            // Monthly savings transfer on the 2nd
+            // Monthly savings transfer on the 3rd
             if (savingsTransferAmount > 0)
             {
                 var transferDate = firstDay.AddDays(2);

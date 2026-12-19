@@ -27,6 +27,7 @@ public class SimpleFinService(
     IStringLocalizer<LogStrings> logLocalizer
 ) : ISimpleFinService
 {
+    // Lengths of time in seconds, because SimpleFIN uses Unix timestamps.
     private const int MAX_SYNC_LOOKBACK_UNIX = 7689600; // 89 days
     private const long UNIX_MONTH = 2629743;
     private const long UNIX_WEEK = 604800;
@@ -41,6 +42,7 @@ public class SimpleFinService(
     {
         var userData = await GetCurrentUserAsync(userGuid);
 
+        // The setup token is only used once, to get the access token that is saved below.
         var decodeAccessTokenResponse = await DecodeAccessToken(setupToken);
         if (!decodeAccessTokenResponse.IsSuccessStatusCode)
         {
@@ -296,6 +298,8 @@ public class SimpleFinService(
     {
         try
         {
+            // The access token is a URL that includes the login: https://user:password@host/path.
+            // Take the login out, since it's sent in the Authorization header instead.
             string[] url = accessToken.Split("//");
             string[] data = url.Last().Split("@");
             if (
@@ -329,6 +333,7 @@ public class SimpleFinService(
         {
             if (!account.LastSync.HasValue)
             {
+                // This account was never synced, so go back as far as possible.
                 return DateTimeOffset.UnixEpoch.ToUnixTimeSeconds();
             }
 
@@ -513,6 +518,8 @@ public class SimpleFinService(
                         }
                     );
 
+                    // The service uses the same DbContext, so the new organization is now in
+                    // userData.
                     existingOrganization = userData.SimpleFinOrganizations.SingleOrDefault(o =>
                         o.Domain == simpleFinAccount.Org.Domain
                     );
@@ -675,6 +682,7 @@ public class SimpleFinService(
                 );
                 errors.AddRange(balanceSyncErrors);
 
+                // After an error, keep the old date so the next sync covers this period again.
                 if (transactionErrors.Count == 0 && balanceSyncErrors.Count == 0)
                 {
                     simpleFinAccount.LastSync = nowProvider.UtcNow;
@@ -799,6 +807,7 @@ public class SimpleFinService(
                     transactionData.Amount,
                     CultureInfo.InvariantCulture.NumberFormat
                 ),
+                // Pending transactions have no posted date yet, so use the date they were made.
                 Date = DateOnly.FromDateTime(
                     transactionData.Pending
                         ? DateTime.UnixEpoch.AddSeconds(transactionData.TransactedAt)
@@ -833,6 +842,7 @@ public class SimpleFinService(
             LogTransaction(transactionData, "new", newTransaction.Amount);
         }
 
+        // New transactions were saved as they were created, but the links weren't.
         if (matchedCount > 0)
         {
             await userDataContext.SaveChangesAsync();
@@ -893,6 +903,7 @@ public class SimpleFinService(
 
         foreach (var simpleFinAccount in userData.SimpleFinAccounts.ToList())
         {
+            // The linked account and its history are kept. It just becomes a manual account.
             var linkedAccount = userData.Accounts.SingleOrDefault(a =>
                 a.ID == simpleFinAccount.LinkedAccountId
             );

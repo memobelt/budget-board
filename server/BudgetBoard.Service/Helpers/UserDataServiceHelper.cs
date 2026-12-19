@@ -8,8 +8,15 @@ using Microsoft.Extensions.Logging;
 
 namespace BudgetBoard.Service.Helpers;
 
+/// <summary>
+/// Shared by the services to load the current user, or throw when the user doesn't exist.
+/// </summary>
 public static class UserDataServiceHelper
 {
+    /// <param name="includeQuery">
+    /// Adds the Includes for the data the caller needs. Anything that isn't included stays empty:
+    /// EF doesn't load it later on its own.
+    /// </param>
     public static async Task<ApplicationUser> GetCurrentUserAsync(
         UserDataContext userDataContext,
         ILogger logger,
@@ -22,6 +29,8 @@ public static class UserDataServiceHelper
         ApplicationUser? foundUser;
         try
         {
+            // Split queries load each collection separately. A single query would join them all and
+            // repeat rows for every combination.
             foundUser = await includeQuery(userDataContext.ApplicationUsers)
                 .AsSplitQuery()
                 .FirstOrDefaultAsync(u => u.Id == id);

@@ -59,15 +59,20 @@ export const METRIC_RANGE_EXAMPLES = [
   "start=week[-1]:start,end=week[0]:end",
 ] as const;
 
+// Transactions are requested per month. For more months than this, all of them
+// are requested at once instead.
 const MAX_TRANSACTION_MONTHS_FOR_REQUESTS = 12;
 
 export interface ResolvedMetricPeriod {
   kind: "range" | "all_time" | "invalid";
   start?: Date;
+  /** The day after the last one, so it isn't part of the period itself. */
   endExclusive?: Date;
   error?: string;
 }
 
+// Matches "@source.metric(arguments)", for example
+// "@transactions.sum(this_month, type=expense)".
 const EXPRESSION_REGEX = /@(\w+)\.(\w+)\(([^)]*)\)/g;
 
 type MetricFormat = "currency" | "percent" | "integer" | "decimal" | "number";
@@ -91,6 +96,10 @@ const DEFAULT_METRIC_FORMATS: Record<string, MetricFormat> = {
   "accounts.balance": "currency",
 };
 
+/**
+ * Splits arguments such as "this_month, type=expense" into the period and the
+ * key=value parameters. A period name can only come first.
+ */
 function parseArgs(argsStr: string): {
   period?: string;
   range?: MetricDateRangeExpression;
@@ -141,6 +150,7 @@ function parseArgs(argsStr: string): {
   };
 }
 
+/** Splits a template into plain text and expressions, in order. */
 export function parseTemplate(template: string): MetricToken[] {
   const tokens: MetricToken[] = [];
   let lastIndex = 0;
@@ -179,6 +189,10 @@ export function parseTemplate(template: string): MetricToken[] {
   return tokens;
 }
 
+/**
+ * Drops the time, since converting it to the local time zone could move the
+ * date to the day before or after.
+ */
 function getDateOnly(value: dayjs.ConfigType): dayjs.Dayjs {
   const valueString = typeof value === "string" ? value : undefined;
   const normalizedValue = valueString?.includes("T")
@@ -187,6 +201,11 @@ function getDateOnly(value: dayjs.ConfigType): dayjs.Dayjs {
   return dayjs(normalizedValue).startOf("day");
 }
 
+/**
+ * Turns the start or end of a custom range into a date, or null if it's
+ * invalid. Accepts "today", a name with a day ("last_month:16"), or a unit
+ * counted from now with a day ("month[-2]:end", "week[0]:mon").
+ */
 function resolveCalendarEndpoint(
   expression: string,
   referenceDate: dayjs.Dayjs,
@@ -235,6 +254,7 @@ function resolveCalendarEndpoint(
         resolved = month.date(Math.min(day, month.daysInMonth()));
       }
     } else if (unit === "week") {
+      // Weeks start on Sunday, whatever the user's language.
       const week = today
         .subtract(today.day(), "day")
         .add(calendarOffset, "week");
@@ -273,6 +293,10 @@ function resolveCalendarEndpoint(
   return resolved;
 }
 
+/**
+ * Resolves named periods such as "last_month" and "last_3_months". The current
+ * week, month or year counts as one of a "last N" period.
+ */
 function resolveLegacyPeriod(
   period: string,
   referenceDate: dayjs.Dayjs,
@@ -540,6 +564,7 @@ function resolveTransactions(
   switch (metric) {
     case "sum": {
       const sum = txs.reduce((n, t) => n + t.amount, 0);
+      // Expenses are saved as negative amounts, but shown as positive.
       return type === "expense" ? Math.abs(sum) : sum;
     }
     case "count":
@@ -715,6 +740,10 @@ function resolveAccounts(
   return 0;
 }
 
+/**
+ * Works out one expression and formats the result. Mistakes are returned as
+ * text such as "[unknown source]", so the user sees them in the widget.
+ */
 function resolveExpression(
   token: ExpressionToken,
   ctx: MetricDataContext,
@@ -786,6 +815,10 @@ function getAllExpressionTokens(
     .filter((t): t is ExpressionToken => t.type === "expression");
 }
 
+/**
+ * Lists the data the expressions need, so the widget doesn't request more than
+ * that.
+ */
 export function buildDataRequirements(
   ...tokenGroups: MetricToken[][]
 ): MetricDataRequirements {
@@ -818,6 +851,7 @@ export function buildDataRequirements(
       needsAllTimeTransactions = true;
     }
 
+    // Custom ranges only work for transactions, so request nothing for budgets.
     if (
       (expression.source === "transactions" ||
         expression.source === "budgets") &&

@@ -3,6 +3,9 @@ using Quartz;
 
 namespace BudgetBoard.WebAPI.Jobs;
 
+/// <summary>
+/// Resets the demo site to its sample data on a schedule. Only registered when DEMO_MODE is on.
+/// </summary>
 [DisallowConcurrentExecution]
 public class DemoResetJob(ILogger<DemoResetJob> logger, IDemoSeedService demoSeedService) : IJob
 {

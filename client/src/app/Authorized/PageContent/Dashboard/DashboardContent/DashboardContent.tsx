@@ -74,6 +74,7 @@ const DashboardContent = ({
     [widgetSettingsQuery.data],
   );
 
+  // Runs after every drag or resize, so only save when something really moved.
   const handleSave = (layout: Layout) => {
     const currentLayout = editTarget === "lg" ? lgLayout : smLayout;
     const hasChanged = layout.some((item) => {
@@ -158,6 +159,7 @@ const DashboardContent = ({
 
   const isDesktopViewport =
     useMediaQuery(`(min-width: ${GRID_BREAKPOINT}px)`) ?? false;
+  // On a large screen, the small layout is edited in a narrow preview.
   const isEditingSmOnDesktop =
     isEditMode && editTarget === "sm" && isDesktopViewport;
   const isMobileEditMode = isEditMode && !isDesktopViewport;

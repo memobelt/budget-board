@@ -131,6 +131,7 @@ public class NetWorthWidgetLineService(
             group.Lines = [.. group.Lines.Where(l => l.ID != lineId)];
         }
 
+        // Deleting the last line of a group deletes the group too.
         configuration.Groups = [.. configuration.Groups.Where(g => g.Lines.Any())];
 
         widgetSettings.Configuration = JsonSerializer.Serialize(configuration);

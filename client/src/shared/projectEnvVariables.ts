@@ -11,6 +11,8 @@ type ProjectEnvVariablesType = Pick<
 >;
 
 // Environment Variable Template to Be Replaced at Runtime
+// nginx-substitute.sh fills these in when the Docker container starts, so the
+// same image works with any settings.
 const projectEnvVariables: ProjectEnvVariablesType = {
   VITE_BUDGET_BOARD_DOMAIN: "${VITE_BUDGET_BOARD_DOMAIN}",
   VITE_OIDC_ENABLED: "${VITE_OIDC_ENABLED}",
@@ -25,6 +27,8 @@ const projectEnvVariables: ProjectEnvVariablesType = {
 export const getProjectEnvVariables = (): {
   envVariables: ProjectEnvVariablesType;
 } => {
+  // A value that still contains "VITE_" wasn't filled in, e.g. during
+  // development. Use the variable that Vite read while building instead.
   return {
     envVariables: {
       VITE_BUDGET_BOARD_DOMAIN:

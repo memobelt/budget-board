@@ -4,6 +4,9 @@ using BudgetBoard.Service.Models;
 
 namespace BudgetBoard.WebAPI.Utils;
 
+/// <summary>
+/// Creates the right converter for each type of <see cref="OptionalField{T}"/>.
+/// </summary>
 public class OptionalFieldJsonConverterFactory : JsonConverterFactory
 {
     public override bool CanConvert(Type typeToConvert)
@@ -20,6 +23,10 @@ public class OptionalFieldJsonConverterFactory : JsonConverterFactory
     }
 }
 
+/// <summary>
+/// Read only runs for properties that are in the JSON, even when they're null. A missing property
+/// keeps IsSpecified = false, which is how "leave it alone" differs from "clear it".
+/// </summary>
 public class OptionalFieldJsonConverter<T> : JsonConverter<OptionalField<T>>
 {
     public override OptionalField<T> Read(

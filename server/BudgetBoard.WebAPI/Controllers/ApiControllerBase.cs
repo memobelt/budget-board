@@ -19,6 +19,11 @@ public abstract class ApiControllerBase<TController>(
     private protected IStringLocalizer<ApiResponseStrings> ResponseLocalizer { get; } =
         responseLocalizer;
 
+    /// <summary>
+    /// Runs a controller action and turns exceptions into error responses. The message of a
+    /// <see cref="BudgetBoardServiceException"/> is meant for users, so it's sent as is. Anything
+    /// else is logged, and the user only sees a general message.
+    /// </summary>
     protected async Task<IActionResult> HandleRequestAsync(Func<Task<IActionResult>> action)
     {
         try

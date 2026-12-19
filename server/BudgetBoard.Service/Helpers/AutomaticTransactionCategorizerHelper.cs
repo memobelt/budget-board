@@ -32,6 +32,7 @@ public class AutomaticTransactionCategorizerHelper(byte[] mlNetModel)
             MerchantName = t.MerchantName ?? string.Empty,
             Amount = (float)t.Amount,
             Account = t.Account!.Name,
+            // Learn the most specific category. Its parent is looked up again when predicting.
             Category =
                 (t.Subcategory is null || t.Subcategory.Equals(string.Empty))
                     ? t.Category ?? string.Empty
@@ -77,6 +78,8 @@ public class AutomaticTransactionCategorizerHelper(byte[] mlNetModel)
         // Convert raw scores to probabilities using softmax
         if (scores is not null && scores.Length > 0)
         {
+            // Subtracting the highest score keeps Exp from overflowing and doesn't affect the
+            // result.
             float maxScore = scores.Max();
             float[] expScores = scores.Select(s => MathF.Exp(s - maxScore)).ToArray();
             float sumExp = expScores.Sum();

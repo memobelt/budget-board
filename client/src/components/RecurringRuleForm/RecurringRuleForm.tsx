@@ -69,6 +69,8 @@ const RecurringRuleForm = (props: RecurringRuleFormProps): React.ReactNode => {
     initialValue:
       sourceRule?.merchantName ?? sourceTransaction?.merchantName ?? "",
   });
+  // Holds the most specific category. It's split into a category and
+  // subcategory when the form is submitted.
   const categoryField = useField<string>({
     initialValue:
       sourceRule?.subcategory ??

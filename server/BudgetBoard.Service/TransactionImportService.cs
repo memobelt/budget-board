@@ -12,6 +12,10 @@ using Microsoft.Extensions.Logging;
 
 namespace BudgetBoard.Service;
 
+/// <summary>
+/// Imports transactions in the background. A request only saves a job to the database. The
+/// TransactionImportWorker then runs the jobs one by one, while the client polls for progress.
+/// </summary>
 public class TransactionImportService(
     UserDataContext userDataContext,
     ITransactionService transactionService,
@@ -22,6 +26,8 @@ public class TransactionImportService(
 ) : ITransactionImportService
 {
     private const int BatchSize = 100;
+    // Each batch renews the job's lease. If the server stops halfway through a job, the lease runs
+    // out and the job is queued again (see ClaimNextJobAsync).
     private static readonly TimeSpan JobLeaseDuration = TimeSpan.FromMinutes(10);
 
     public async Task<TransactionImportJobResponse> EnqueueAsync(
@@ -33,6 +39,7 @@ public class TransactionImportService(
         var transactions = request
             .Transactions.Select(transaction => new TransactionImport
             {
+                // Set the IDs now, so a job that runs again can skip what it already imported.
                 ID = transaction.ID ?? Guid.NewGuid(),
                 Date = transaction.Date,
                 MerchantName = transaction.MerchantName,
@@ -67,6 +74,7 @@ public class TransactionImportService(
 
         if (normalizedIdempotencyKey is not null)
         {
+            // If the client already sent this import, return that job instead of starting another.
             var existingJob = await userDataContext.TransactionImportJobs.FirstOrDefaultAsync(job =>
                 job.UserID == userGuid && job.IdempotencyKey == normalizedIdempotencyKey
             );
@@ -100,6 +108,8 @@ public class TransactionImportService(
         }
         catch (DbUpdateException) when (normalizedIdempotencyKey is not null)
         {
+            // Two requests with the same key arrived together, and the other was saved first (the
+            // key is unique per user). Return that job.
             userDataContext.ChangeTracker.Clear();
             var existingJob = await userDataContext.TransactionImportJobs.FirstOrDefaultAsync(
                 importJob =>
@@ -148,6 +158,8 @@ public class TransactionImportService(
         }
 
         job.CancellationRequestedAt ??= nowProvider.UtcNow;
+        // A waiting job can be cancelled right away. A running one is only marked here, and the
+        // worker stops it after the current batch.
         if (job.Status == TransactionImportJobStatuses.Pending)
         {
             job.Status = TransactionImportJobStatuses.Cancelled;
@@ -200,6 +212,8 @@ public class TransactionImportService(
                 }
                 catch (Exception batchException)
                 {
+                    // One bad row makes the whole batch fail. Drop the batch's unsaved changes and
+                    // try its rows one at a time, so the good ones are still imported.
                     userDataContext.ChangeTracker.Clear();
                     logger.LogWarning(
                         batchException,
@@ -230,6 +244,7 @@ public class TransactionImportService(
                         catch (Exception rowException)
                         {
                             failedCount++;
+                            // Enough to see what's wrong without storing a message for every row.
                             if (errors.Count < 10)
                             {
                                 errors.Add($"Row {offset + index + 1}: {rowException.Message}");
@@ -262,11 +277,14 @@ public class TransactionImportService(
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            // The server is shutting down. The job stays "Running" until its lease runs out, and is
+            // then picked up again.
             throw;
         }
         catch (Exception exception)
         {
             userDataContext.ChangeTracker.Clear();
+            // Clearing the change tracker also dropped the job, so load it again.
             job = await userDataContext.TransactionImportJobs.FindAsync(
                 [job.ID],
                 cancellationToken
@@ -331,6 +349,7 @@ public class TransactionImportService(
                 ? TransactionImportJobStatuses.Completed
                 : TransactionImportJobStatuses.CompletedWithErrors;
 
+        // The in-memory database used in tests doesn't support ExecuteUpdateAsync.
         if (!userDataContext.Database.IsRelational())
         {
             var nonRelationalJob = await userDataContext.TransactionImportJobs.FindAsync(
@@ -363,6 +382,8 @@ public class TransactionImportService(
             return;
         }
 
+        // Check for a cancellation and complete the job in a single statement, so a request to
+        // cancel that arrives at this moment isn't overwritten.
         var updatedCount = await userDataContext
             .TransactionImportJobs.Where(job =>
                 job.ID == jobId
@@ -384,6 +405,7 @@ public class TransactionImportService(
             return;
         }
 
+        // Nothing was updated, probably because the user cancelled during the last batch.
         userDataContext.ChangeTracker.Clear();
         var job = await userDataContext.TransactionImportJobs.FindAsync([jobId], cancellationToken);
         if (job is null)
@@ -434,6 +456,10 @@ public class TransactionImportService(
         await userDataContext.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Marks the oldest waiting job as running and returns it. First releases jobs whose lease ran
+    /// out, because the worker that was running them has stopped.
+    /// </summary>
     private async Task<TransactionImportJob?> ClaimNextJobAsync(CancellationToken cancellationToken)
     {
         var now = nowProvider.UtcNow;
@@ -486,11 +512,15 @@ public class TransactionImportService(
 
         if (userDataContext.Database.IsRelational())
         {
+            // Queries are retried when the connection fails (see Program.cs). EF then requires
+            // transactions to run inside an execution strategy, so it can retry them as a whole.
             var executionStrategy = userDataContext.Database.CreateExecutionStrategy();
             return await executionStrategy.ExecuteAsync(async () =>
             {
                 await using var databaseTransaction =
                     await userDataContext.Database.BeginTransactionAsync(cancellationToken);
+                // FOR UPDATE locks the row, and SKIP LOCKED passes over rows that are already
+                // locked, so two servers can never claim the same job.
                 var job = await userDataContext
                     .TransactionImportJobs.FromSqlRaw(
                         """
@@ -558,6 +588,9 @@ public class TransactionImportService(
             CancellationRequested = job.CancellationRequestedAt != null,
         };
 
+    /// <summary>
+    /// Whether the job is finished, so its status won't change again.
+    /// </summary>
     private static bool IsTerminalStatus(string status) =>
         status
             is TransactionImportJobStatuses.Completed

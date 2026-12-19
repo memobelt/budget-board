@@ -7,6 +7,7 @@ type AmountExpressionToken =
 
 const numericLiteralPattern = /^\d+(?:\.\d*)?$/;
 
+/** Splits a formula into its parts, or returns null if one isn't allowed. */
 const tokenize = (expression: string): AmountExpressionToken[] | null => {
   const tokens: AmountExpressionToken[] = [];
   let index = 0;
@@ -23,6 +24,8 @@ const tokenize = (expression: string): AmountExpressionToken[] | null => {
       continue;
     }
 
+    // Reads numbers such as ".5" and "1e5" as a whole, so the pattern below can
+    // reject them. The server doesn't support them.
     if (/\d|\./.test(character)) {
       const start = index;
 
@@ -106,6 +109,16 @@ const tokenize = (expression: string): AmountExpressionToken[] | null => {
 export const isNumericLiteral = (value: string): boolean =>
   numericLiteralPattern.test(value.trim());
 
+/**
+ * Checks the formula of a "set amount" action, e.g. "amount * -1", so the form
+ * can point out mistakes. The server parses it again
+ * (AmountExpressionParser.cs) and works out the result, so keep the rules of
+ * both the same.
+ *
+ * Each function below handles one level of precedence and calls the next one
+ * for anything that binds tighter: + and -, then * and /, then a leading sign,
+ * then a number, "amount" or parentheses.
+ */
 export const isValidAmountExpression = (expression: string): boolean => {
   const tokens = tokenize(expression);
   if (!tokens || tokens.length === 0) {
@@ -194,5 +207,6 @@ export const isValidAmountExpression = (expression: string): boolean => {
     return true;
   };
 
+  // Anything left over means it isn't one complete formula, e.g. "amount 5".
   return parseExpression() && position === tokens.length;
 };

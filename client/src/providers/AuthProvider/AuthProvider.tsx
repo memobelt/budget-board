@@ -44,6 +44,8 @@ export const AuthProvider = ({
   const { envVariables } = getProjectEnvVariables();
 
   // base url is sourced from environment variables
+  // In production, nginx serves the client and passes /api on to the server, so
+  // requests don't need a base URL.
   const client = axios.create({
     baseURL: import.meta.env.DEV
       ? `http://${envVariables.VITE_BUDGET_BOARD_DOMAIN}`
@@ -55,6 +57,7 @@ export const AuthProvider = ({
     const onSuccess = (response: AxiosResponse): AxiosResponse => response;
     const onError = (error: AxiosError): any => {
       if (isUserAuthenticated && error.response?.status === 401) {
+        // The login has expired. Signing out here brings back the login page.
         showNotification({
           message: t("unauthorized_message"),
           type: NotificationType.Error,
@@ -119,6 +122,8 @@ export const AuthProvider = ({
       }
 
       // These are stored in sessionStorage to be retrieved after the OIDC callback
+      // The provider sends the random state back, which lets OidcCallback check
+      // that the login was started here.
       const state = crypto.randomUUID();
       sessionStorage.setItem(`oidc_state_${state}`, state);
       sessionStorage.setItem(`oidc_remember_me_${state}`, String(rememberMe));

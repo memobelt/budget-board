@@ -69,6 +69,7 @@ public class TagService(
                 .Include(link => link.Tag)
                 .ToListAsync();
 
+        // Also count tags that were added but not saved yet, which the query above can't find.
         var unsavedLinks = transaction.TransactionTags.Where(link =>
             userDataContext.Entry(link).State != EntityState.Deleted
             && currentLinks.All(current =>
@@ -163,6 +164,9 @@ public class TagService(
             return;
         }
 
+        // Nothing has been saved yet, so the database is out of date. Correct what it returns by
+        // leaving out links that are about to be deleted and adding ones that are about to be
+        // created.
         var deletedLinkKeys = userDataContext
             .ChangeTracker.Entries<TransactionTag>()
             .Where(entry => entry.State == EntityState.Deleted)
@@ -246,6 +250,9 @@ public class TagService(
             .ToListAsync();
     }
 
+    /// <summary>
+    /// Maps each tag's upper case form, which is used to compare tags, to the text the user typed.
+    /// </summary>
     private Dictionary<string, string> NormalizeValues(IEnumerable<string>? values)
     {
         var normalizedValues = new Dictionary<string, string>(StringComparer.Ordinal);

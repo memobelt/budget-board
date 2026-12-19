@@ -89,6 +89,7 @@ public class SyncService(
         }
 
         await goalService.CompleteEligibleGoalsAsync(userData.Id);
+        // Runs after the syncs so the rules also apply to transactions that just came in.
         await automaticRuleService.RunSavedAutomaticRulesAsync(userData.Id);
 
         await applicationUserService.UpdateApplicationUserAsync(

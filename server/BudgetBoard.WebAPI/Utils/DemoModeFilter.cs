@@ -5,6 +5,10 @@ using Microsoft.Extensions.Localization;
 
 namespace BudgetBoard.WebAPI.Utils;
 
+/// <summary>
+/// Blocks requests that shouldn't be possible on the public demo site, such as connecting a bank.
+/// Does nothing unless DEMO_MODE is on.
+/// </summary>
 public class DemoModeFilter(
     IConfiguration configuration,
     IStringLocalizer<ApiResponseStrings> localizer

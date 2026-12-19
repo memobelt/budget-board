@@ -90,6 +90,7 @@ public class TransactionCategoryService(
             allTransactionCategories
         );
 
+        // Everything refers to categories by name instead of by ID, so rename it everywhere.
         UpdateTransactionsUsingCategory(
             oldValue,
             request.Value,
@@ -223,6 +224,7 @@ public class TransactionCategoryService(
     /// <inheritdoc />
     public async Task ClearBuiltInTransactionCategoryReferencesAsync(Guid userGuid)
     {
+        // Doesn't save: UserSettingsService does, together with the setting itself.
         var userData = await GetCurrentUserAsync(userGuid, includeUses: true);
         var transactions = userData.Accounts.SelectMany(a => a.Transactions);
         var builtInCategoryValues = new HashSet<string>(
@@ -480,6 +482,9 @@ public class TransactionCategoryService(
         }
     }
 
+    /// <summary>
+    /// A subcategory always has the same type (income or expense) as its parent.
+    /// </summary>
     private static string ResolveCategoryType(
         string parent,
         string categoryType,
@@ -491,6 +496,14 @@ public class TransactionCategoryService(
                 .First(a => a.Value.Equals(parent, StringComparison.OrdinalIgnoreCase))
                 .CategoryType;
 
+    /// <summary>
+    /// Renames a category on the transactions that use it, or clears it when there's no
+    /// replacement.
+    /// </summary>
+    /// <param name="clearBoth">
+    /// Whether to change both the category and subcategory when either one matches, so that
+    /// deleting a category doesn't leave the other half behind.
+    /// </param>
     private static void UpdateTransactionsUsingCategory(
         string value,
         string? replacement,

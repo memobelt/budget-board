@@ -88,6 +88,7 @@ public class AutomaticRuleService(
 
         if (request.Conditions.Count > 0)
         {
+            // Replace all of them, which is simpler than working out what changed.
             userDataContext.RuleConditions.RemoveRange(existingRule.Conditions);
             foreach (var condition in request.Conditions)
             {
@@ -161,6 +162,7 @@ public class AutomaticRuleService(
         var userData = await GetCurrentUserAsync(userGuid, includeTransactions: true);
         var allCategories = TransactionCategoriesHelpers.GetAllTransactionCategories(userData);
 
+        // Each rule sees the changes made by the rules before it.
         foreach (var rule in rules.Select(r => new AutomaticRuleCreateRequest(r)))
         {
             int updatedCount = await RunAutomaticRule(userData, rule, allCategories);
@@ -243,6 +245,7 @@ public class AutomaticRuleService(
             t.Deleted == null && !t.Account!.HideTransactions
         );
 
+        // Each condition filters what is left, so a transaction has to meet all of them.
         foreach (var condition in conditions)
         {
             try
@@ -292,6 +295,7 @@ public class AutomaticRuleService(
                     "{LogMessage}",
                     logLocalizer["ErrorApplyingActionLog", bbex.Message]
                 );
+                // One action that fails shouldn't stop the rest.
                 continue;
             }
         }

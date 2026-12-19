@@ -18,6 +18,7 @@ export interface IAppUpdate {
 const stableVersionPattern = /^v?(\d+)\.(\d+)\.(\d+)$/i;
 const devVersionPattern = /^sha-([0-9a-f]{7,40})$/i;
 
+/** Compares as numbers, because as text "1.10.0" comes before "1.9.0". */
 const compareNumericVersions = (left: string, right: string): number => {
   const leftParts = left.split(".").map(Number);
   const rightParts = right.split(".").map(Number);
@@ -34,6 +35,11 @@ const compareNumericVersions = (left: string, right: string): number => {
   return 0;
 };
 
+/**
+ * Recognizes releases ("v3.1.0") and dev builds ("sha-" and a commit). Returns
+ * null for anything else, such as a local build, which then isn't checked for
+ * updates.
+ */
 export const getAppBuildInfo = (
   version: string | undefined,
 ): IAppBuildInfo | null => {
@@ -67,6 +73,10 @@ export const isNewerStableVersion = (
   latestVersion: string,
 ): boolean => compareNumericVersions(currentVersion, latestVersion) < 0;
 
+/**
+ * Commits can't be put in order, so any other commit than the current one
+ * counts as newer. Uses startsWith because commits can be shortened.
+ */
 export const isNewerDevBuild = (
   currentCommit: string,
   latestCommit: string,

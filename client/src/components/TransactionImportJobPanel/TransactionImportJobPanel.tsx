@@ -35,6 +35,7 @@ const getInitialPosition = () => {
 
   return {
     bottom: 10,
+    // Centered. 384 is the panel's width in pixels (24rem).
     left: Math.max(16, (window.innerWidth - 384) / 2),
   };
 };
@@ -53,6 +54,8 @@ const TransactionImportJobPanel = () => {
   const [isCollapsed, setIsCollapsed] = React.useState(getStoredPanelCollapsed);
   const setPositionRef = React.useRef<SetFloatingWindowPosition | null>(null);
 
+  // Asking for confirmation changes the panel's height, so place it at the
+  // bottom again.
   React.useLayoutEffect(() => {
     setPositionRef.current?.({ bottom: 16 });
   }, [isConfirmingCancel]);

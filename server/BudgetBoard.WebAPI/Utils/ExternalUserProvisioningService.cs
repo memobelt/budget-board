@@ -111,6 +111,7 @@ namespace BudgetBoard.Utils
                 }
                 catch (Exception ex)
                 {
+                    // An empty dashboard is no reason to stop the user from logging in.
                     _logger.LogError(
                         "{LogMessage}",
                         _logLocalizer["DefaultWidgetSeedingFailedLog", user.Id, ex.Message]

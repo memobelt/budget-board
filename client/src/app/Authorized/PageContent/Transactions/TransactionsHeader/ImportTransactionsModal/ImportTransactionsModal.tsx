@@ -23,6 +23,8 @@ import { normalizeImportedAccountName } from "~/helpers/transactionImport";
 
 const ImportTransactionsModal = () => {
   const [opened, { open, close }] = useDisclosure(false);
+  // 0: load the file, 1: choose columns, 2: map accounts, 3: review duplicates,
+  // 4: progress, 5: done.
   const [activeStep, setActiveStep] = React.useState(0);
 
   const { t } = useTranslation();
@@ -35,6 +37,7 @@ const ImportTransactionsModal = () => {
     startImport,
     cancelImport,
   } = useTransactionImportJob();
+  // The import shown here, so the result of an earlier one isn't shown instead.
   const trackedJobId = React.useRef<string | null>(null);
 
   // Load CSV Dialog Data
@@ -185,6 +188,7 @@ const ImportTransactionsModal = () => {
     importTransactionsMutation.mutate(
       {
         importedTransactions: transactionImportRequest,
+        // Lets the server recognize a repeated request and not import it twice.
         idempotencyKey: crypto.randomUUID(),
       },
       {
@@ -224,6 +228,7 @@ const ImportTransactionsModal = () => {
         rightSection={<FileDownIcon size="1rem" />}
         onClick={() => {
           resetData();
+          // Show the progress if an import is still running.
           if (activeJobId && job?.id === activeJobId) {
             trackedJobId.current = activeJobId;
             setActiveStep(4);

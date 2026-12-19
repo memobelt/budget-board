@@ -8,6 +8,10 @@ using Quartz;
 
 namespace BudgetBoard.WebAPI.Jobs;
 
+/// <summary>
+/// Syncs every user's accounts. Program.cs sets how often this runs. The attribute below makes sure
+/// that a new run doesn't start while the previous one is still busy.
+/// </summary>
 [DisallowConcurrentExecution]
 public class SyncBackgroundJob(
     ILogger<SyncBackgroundJob> logger,
@@ -48,6 +52,7 @@ public class SyncBackgroundJob(
             }
             catch (Exception ex)
             {
+                // Carry on, so one user's failed sync doesn't stop the others.
                 _logger.LogError(
                     ex,
                     "{LogMessage}",

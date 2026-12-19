@@ -39,6 +39,8 @@ public class BudgetService(
             }
             newBudgetsCount++;
 
+            // A parent's budget covers its subcategories, so adding one also creates the parent's
+            // budget or raises its limit.
             if (
                 autoManageParents
                 && !BudgetConstants.IsEverythingElse(request.Category)

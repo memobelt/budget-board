@@ -130,6 +130,7 @@ public class UserDataContext(DbContextOptions<UserDataContext> options)
                 .OnDelete(DeleteBehavior.Cascade);
             r.HasIndex(e => new { e.UserID, e.IsActive });
             r.HasIndex(e => e.AccountID);
+            // The check below only exists in PostgreSQL, and some tests use another database.
             if (Database.IsNpgsql())
             {
                 r.ToTable(
@@ -179,6 +180,8 @@ public class UserDataContext(DbContextOptions<UserDataContext> options)
                 .HasMaxLength(TransactionImportJob.MaxIdempotencyKeyLength);
             j.HasIndex(e => new { e.Status, e.LeaseExpiresAt });
             j.HasIndex(e => new { e.UserID, e.CreatedAt });
+            // Stops the same import from being saved twice. Jobs without a key aren't affected,
+            // because PostgreSQL treats nulls in a unique index as different.
             j.HasIndex(e => new { e.UserID, e.IdempotencyKey }).IsUnique();
             j.HasOne(e => e.User)
                 .WithMany()
@@ -274,6 +277,7 @@ public class UserDataContext(DbContextOptions<UserDataContext> options)
             r.ToTable("AutomaticRule");
         });
 
+        // Conditions and actions share one table. The ParameterKind column tells them apart.
         modelBuilder.Entity<RuleParameterBase>(p =>
         {
             p.ToTable("RuleParameter");
@@ -468,7 +472,7 @@ public class UserDataContext(DbContextOptions<UserDataContext> options)
             }
             finally
             {
-                // 4. Close the file descriptor
+                // 3. Close the file descriptor
                 using var closeCmd = new NpgsqlCommand("SELECT lo_close(@fd)", conn, transaction);
                 closeCmd.Parameters.AddWithValue("fd", fd);
                 await closeCmd.ExecuteNonQueryAsync();

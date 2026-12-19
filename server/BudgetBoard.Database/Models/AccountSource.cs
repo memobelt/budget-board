@@ -1,5 +1,9 @@
 namespace BudgetBoard.Database.Models;
 
+/// <summary>
+/// What keeps an account up to date: the user, or a sync provider. Only manual accounts have their
+/// balances adjusted when transactions change; providers send their own balances.
+/// </summary>
 public static class AccountSource
 {
     public const string Manual = "Manual";

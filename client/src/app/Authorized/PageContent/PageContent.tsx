@@ -8,6 +8,8 @@ import { TriangleAlert } from "lucide-react";
 import { Alert } from "@teelur/budget-board-ui";
 import SimpleFinConnectionAlert from "./SimpleFinConnectionAlert/SimpleFinConnectionAlert";
 
+// Pages are only downloaded when they're first opened, so the app starts
+// faster.
 const Dashboard = lazy(() => import("./Dashboard/Dashboard"));
 const Accounts = lazy(() => import("./Accounts/Accounts"));
 const Assets = lazy(() => import("./Assets/Assets"));

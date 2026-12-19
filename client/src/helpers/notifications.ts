@@ -28,5 +28,6 @@ export const showNotification = ({
   notifications.show({
     ...notification,
     color: notificationColors[type],
+    // Read by renderNotification in App.tsx to choose the icon and title.
     "data-notification-type": type,
   });

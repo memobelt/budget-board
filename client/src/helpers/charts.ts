@@ -157,6 +157,8 @@ export const buildSpendingSubcategoryChartData = (
       transaction.category ?? "",
       categories,
     );
+    // Spending without a subcategory gets its own slice, named after the
+    // parent.
     const subName = transaction.subcategory
       ? getFormattedCategoryValue(transaction.subcategory, categories)
       : parentName;
@@ -173,6 +175,7 @@ export const buildSpendingSubcategoryChartData = (
     }
   });
 
+  // Alternates light and dark shades, so neighbouring slices look different.
   const shadeSteps = [4, 7, 3, 8, 2, 9, 5];
   const result: any[] = [];
 
@@ -276,6 +279,8 @@ export const buildFlowsChartData = (
       isExpected: boolean;
     }
   >();
+  // The chart's columns: 0 income subcategories, 1 income categories, 2 cash
+  // available, 3 expense categories, 4 expense subcategories.
   const nodeLayers = new Map<string, number>();
   const nodeGroups = new Map<string, string>();
   const nodeMetadata = new Map<
@@ -429,6 +434,8 @@ export const buildFlowsChartData = (
         getParentCategory(rawSubcategoryName, categories),
         transferCategoryName,
       );
+    // Transactions filed directly under a top-level category need a node of
+    // their own, so they get a name that differs from the category's.
     const leafName = subcategory
       ? subcategoryName
       : rawCategoryName === rawParentName
@@ -541,6 +548,8 @@ export const buildFlowsChartData = (
       const positiveChildren = leafFlows.filter(({ total }) => total > 0);
       const negativeChildren = leafFlows.filter(({ total }) => total < 0);
 
+      // A category can have income in one subcategory and expenses in another.
+      // It is then split into two nodes, "(income)" and "(expense)".
       if (positiveChildren.length > 0) {
         const branchName =
           negativeChildren.length > 0
@@ -764,6 +773,8 @@ export const buildFlowsChartData = (
     }
   });
 
+  // Both sides of the chart have to add up, so the difference becomes a surplus
+  // or a deficit.
   if (incomeTotal > expenseTotal) {
     markNode(labels.cashAvailable, 2);
     markNode(labels.surplus, 3, undefined, { flowType: "surplus" });
@@ -799,6 +810,7 @@ export const buildFlowsChartData = (
     );
   });
 
+  // The larger of what goes in and out, used to sort the nodes by size.
   const nodeFlowTotals = new Map<string, number>();
   nodeNames.forEach((name) => {
     nodeFlowTotals.set(
@@ -816,6 +828,8 @@ export const buildFlowsChartData = (
     return flowDifference !== 0 ? flowDifference : left.localeCompare(right);
   };
 
+  // Sort by column, then by the size of the group so that a category's
+  // subcategories stay together, then by the node's own size.
   nodeNames.sort((left, right) => {
     const layerDifference =
       (nodeLayers.get(left) ?? 0) - (nodeLayers.get(right) ?? 0);
@@ -834,6 +848,7 @@ export const buildFlowsChartData = (
     return compareByFlow(left, right);
   });
 
+  // Links refer to nodes by position, and sorting changed the positions.
   nodeNames.forEach((name, index) => nodeIndexes.set(name, index));
 
   return {

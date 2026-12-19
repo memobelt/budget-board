@@ -5,6 +5,15 @@ using Microsoft.Extensions.Localization;
 
 namespace BudgetBoard.Service.Helpers;
 
+/// <summary>
+/// Works out the dates a recurring rule falls on, counting from its start date (the "anchor").
+/// A cadence is read in one of two ways:
+/// <list type="bullet">
+/// <item>Interval: once every N units, e.g. every 2 weeks.</item>
+/// <item>PerUnit: N times per unit, spread evenly, e.g. 2 times a month.</item>
+/// </list>
+/// The client shows a preview using the same maths (recurringRules.ts), so change both together.
+/// </summary>
 public static class RecurringRuleOccurrenceCalculator
 {
     public static IReadOnlyList<DateOnly> GetOccurrences(
@@ -45,6 +54,7 @@ public static class RecurringRuleOccurrenceCalculator
                 anchor,
                 start,
                 end,
+                // "Per day" only allows once a day, which is the same as every 1 day.
                 isPerUnit ? 1 : cadence.Interval
             ),
             RecurringCadenceUnitValues.Week => isPerUnit
@@ -61,6 +71,7 @@ public static class RecurringRuleOccurrenceCalculator
             ),
         };
 
+        // Rounding to whole days can put two on the same date, e.g. 31 times a month in February.
         return occurrences.Distinct().OrderBy(date => date).ToList();
     }
 
@@ -71,6 +82,8 @@ public static class RecurringRuleOccurrenceCalculator
         int occurrencesPerWeek
     )
     {
+        // A week here is 7 days counted from the anchor, not a calendar week. Begin with the one
+        // that contains "start".
         var firstWeekIndex = (start.DayNumber - anchor.DayNumber) / 7;
         var weekStartDay = (long)anchor.DayNumber + firstWeekIndex * 7L;
         var occurrences = new List<DateOnly>();
@@ -79,6 +92,7 @@ public static class RecurringRuleOccurrenceCalculator
         {
             for (var occurrenceIndex = 0; occurrenceIndex < occurrencesPerWeek; occurrenceIndex++)
             {
+                // Spread evenly, e.g. 2 times a week falls on days 0 and 3 of the week.
                 var occurrenceDay = weekStartDay + occurrenceIndex * 7L / occurrencesPerWeek;
                 if (occurrenceDay >= start.DayNumber && occurrenceDay <= end.DayNumber)
                 {
@@ -107,10 +121,14 @@ public static class RecurringRuleOccurrenceCalculator
         {
             var month = GetDateFromMonthIndex(monthIndex);
             var daysInMonth = DateTime.DaysInMonth(month.Year, month.Month);
+            // Use the last day when the month is too short, e.g. for a rule that starts on the
+            // 31st. Days count from 0 here so that % works below.
             var anchorDay = Math.Min(anchor.Day, daysInMonth) - 1;
 
             for (var occurrenceIndex = 0; occurrenceIndex < occurrencesPerMonth; occurrenceIndex++)
             {
+                // Spread evenly from the anchor's day, wrapping around within the month: twice a
+                // month from the 20th falls on the 20th and the 5th of a 30-day month.
                 var day =
                     (anchorDay + occurrenceIndex * daysInMonth / occurrencesPerMonth) % daysInMonth
                     + 1;
@@ -137,6 +155,7 @@ public static class RecurringRuleOccurrenceCalculator
         var occurrences = new List<DateOnly>();
         for (var year = start.Year; year <= end.Year; year++)
         {
+            // The same as for months, but with days of the year.
             var daysInYear = DateTime.IsLeapYear(year) ? 366 : 365;
             var anchorDate = new DateOnly(
                 year,
@@ -167,6 +186,9 @@ public static class RecurringRuleOccurrenceCalculator
         long intervalDays
     )
     {
+        // Jump to the first occurrence on or after "start" instead of stepping there from the
+        // anchor. The last % makes the wait 0 rather than a full interval when "start" is itself
+        // one.
         var daysSinceAnchor = (long)start.DayNumber - anchor.DayNumber;
         var daysUntilOccurrence = (intervalDays - (daysSinceAnchor % intervalDays)) % intervalDays;
         var occurrenceDay = (long)start.DayNumber + daysUntilOccurrence;
@@ -192,6 +214,7 @@ public static class RecurringRuleOccurrenceCalculator
         var anchorMonth = GetMonthIndex(anchor);
         var startMonth = GetMonthIndex(start);
         var endMonth = GetMonthIndex(end);
+        // Jump to the first matching month, as GetDayOccurrences does for days.
         var monthsSinceAnchor = startMonth - anchorMonth;
         var monthsUntilOccurrence =
             (intervalMonths - (monthsSinceAnchor % intervalMonths)) % intervalMonths;
@@ -220,6 +243,7 @@ public static class RecurringRuleOccurrenceCalculator
     )
     {
         var occurrences = new List<DateOnly>();
+        // Jump to the first matching year, as GetDayOccurrences does for days.
         var yearsSinceAnchor = start.Year - anchor.Year;
         var yearsUntilOccurrence =
             (intervalYears - (yearsSinceAnchor % intervalYears)) % intervalYears;
@@ -238,6 +262,7 @@ public static class RecurringRuleOccurrenceCalculator
         return occurrences;
     }
 
+    // Numbers all months in a row, so that adding months never has to deal with a new year.
     private static long GetMonthIndex(DateOnly date) => (long)date.Year * 12 + date.Month - 1;
 
     private static DateOnly GetDateFromMonthIndex(long monthIndex)

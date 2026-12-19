@@ -19,7 +19,9 @@ public class RecurringRuleService(
     IStringLocalizer<LogStrings> logLocalizer
 ) : IRecurringRuleService
 {
+    // How far an amount may be from the expected one to still count as close: 20%.
     private static readonly decimal MatchAmountTolerance = 0.2M;
+    // Shorter names, e.g. "BP", would be found inside too many unrelated ones.
     private const int MinimumContainedNameLength = 3;
 
     public async Task CreateRecurringRuleAsync(
@@ -106,6 +108,7 @@ public class RecurringRuleService(
 
         if (rule.AccountID != request.AccountID)
         {
+            // A rule's transactions must be in its own account, so moving the rule unlinks them.
             foreach (var transaction in rule.Transactions.ToList())
             {
                 transaction.RecurringRuleID = null;
@@ -146,6 +149,7 @@ public class RecurringRuleService(
         var monthEnd = monthStart.AddMonths(1).AddDays(-1);
         var today = nowProvider.Today;
 
+        // The month is over, so nothing is expected in it anymore.
         if (monthEnd < today)
         {
             return [];
@@ -571,6 +575,7 @@ public class RecurringRuleService(
         var remainingOccurrences = occurrences.ToHashSet();
         var pairs = new List<(Transaction Transaction, DateOnly Occurrence)>();
 
+        // Pair the closest transactions and due dates first, then repeat with what is left.
         while (remainingTransactions.Count > 0 && remainingOccurrences.Count > 0)
         {
             var edges = remainingTransactions
@@ -591,6 +596,8 @@ public class RecurringRuleService(
 
             var nearestDistance = edges.Min(edge => edge.Distance);
             var nearestEdges = edges.Where(edge => edge.Distance == nearestDistance).ToList();
+            // Skip ties: if a transaction is equally close to two due dates (or the other way
+            // around), picking one would be a guess.
             var transactionCounts = nearestEdges
                 .GroupBy(edge => edge.Transaction)
                 .ToDictionary(group => group.Key, group => group.Count());
@@ -609,6 +616,7 @@ public class RecurringRuleService(
                 pairCount++;
             }
 
+            // Only ties are left.
             if (pairCount == 0)
             {
                 break;
@@ -640,6 +648,10 @@ public class RecurringRuleService(
         return date >= rangeStart.Value && date <= rangeEnd.Value;
     }
 
+    /// <summary>
+    /// The amount to expect: the rule's own or, in Automatic mode, the median of its past payments
+    /// once there are at least two. Unlike an average, one unusual payment barely changes a median.
+    /// </summary>
     private static decimal GetForecastAmount(RecurringRule rule)
     {
         if (rule.AmountMode == RecurringAmountMode.Fixed || rule.Transactions.Count < 2)

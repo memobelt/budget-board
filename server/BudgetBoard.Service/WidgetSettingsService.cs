@@ -107,6 +107,7 @@ public class WidgetSettingsService(
             {
                 widget.SmH = request.SmH.Value;
             }
+            // Sending null resets the configuration. Not sending it leaves it as it is.
             if (request.Configuration.IsSpecified)
             {
                 widget.Configuration = request.Configuration.Value.HasValue
@@ -137,6 +138,8 @@ public class WidgetSettingsService(
     {
         var userData = await GetCurrentUserAsync(userGuid);
 
+        // Small screens have one column, so stack the widgets in reading order: top to bottom, then
+        // left to right.
         var widgetsInSmallScreenOrder = userData
             .WidgetSettings.OrderBy(ws => ws.LgY)
             .ThenBy(ws => ws.LgX);
@@ -201,6 +204,10 @@ public class WidgetSettingsService(
         return widget;
     }
 
+    /// <summary>
+    /// Converts the JSON to the widget's own type and back, which checks its values and drops
+    /// properties that don't belong to it.
+    /// </summary>
     private string ValidateAndSerializeConfiguration(string widgetType, JsonElement configuration)
     {
         try
@@ -243,6 +250,7 @@ public class WidgetSettingsService(
     {
         if (configuration.MonthCount is < 1 or > 12)
         {
+            // The caller reports this the same way as any other invalid configuration.
             throw new JsonException();
         }
 

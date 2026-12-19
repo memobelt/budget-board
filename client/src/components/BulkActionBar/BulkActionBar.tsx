@@ -123,6 +123,8 @@ const BulkActionBar = (props: BulkActionBarProps): React.ReactNode => {
   const [notesValue, setNotesValue] = React.useState("");
   const [tagsValue, setTagsValue] = React.useState<string[]>([]);
   const [goalValue, setGoalValue] = React.useState<string | null>(null);
+  // The fields the user changed. Only these are saved, so the others keep their
+  // own value on each transaction.
   const [touched, setTouched] = React.useState<Set<string>>(new Set());
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
 

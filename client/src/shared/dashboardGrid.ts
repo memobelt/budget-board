@@ -1,5 +1,7 @@
 export const GRID_COLS = 12;
+/** In pixels. */
 export const GRID_ROW_HEIGHT = 20;
+/** Screens narrower than this, in pixels, use the single-column layout. */
 export const GRID_BREAKPOINT = 768;
 
 export interface WidgetRegistryEntry {

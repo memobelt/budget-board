@@ -4,6 +4,10 @@ using BudgetBoard.Service.Models.Widgets.NetWorthWidget;
 
 namespace BudgetBoard.Service.Helpers;
 
+/// <summary>
+/// Where a widget goes by default: X and Y are its column and row, W and H its size. "Lg" is for
+/// large screens. "Sm" is for small ones, which have one column and so only need a row and height.
+/// </summary>
 public record DefaultWidgetLayout(
     string WidgetType,
     int LgX,
@@ -197,6 +201,8 @@ public static class WidgetSettingsHelpers
                 [
                     new NetWorthWidgetLine
                     {
+                        // "Line" categories add up other lines by name, so this totals the group
+                        // above.
                         Name = "Liquid",
                         Categories =
                         [

@@ -106,6 +106,7 @@ const DuplicateReview = (props: DuplicateReviewProps): React.ReactNode => {
     ({ key, field }) => props.availableDuplicateFields[key] && field.getValue(),
   );
 
+  // Set the checkboxes from the saved options when the imported data changes.
   React.useEffect(() => {
     filterDuplicatesField.setValue(props.duplicateOptions.filterDuplicates);
     filterByDateField.setValue(
@@ -130,6 +131,7 @@ const DuplicateReview = (props: DuplicateReviewProps): React.ReactNode => {
     );
   }, [props.importedTransactions, props.availableDuplicateFields]);
 
+  // Save the checkboxes in the modal, so they're kept when changing steps.
   React.useEffect(() => {
     props.setDuplicateOptions({
       filterDuplicates: filterDuplicatesField.getValue(),
@@ -150,6 +152,7 @@ const DuplicateReview = (props: DuplicateReviewProps): React.ReactNode => {
     filterByAccountField.getValue(),
   ]);
 
+  // Look for duplicates again whenever the data or the options change.
   React.useEffect(() => {
     if (transactionsQuery.isPending || transactionsQuery.isError) {
       return;
@@ -186,6 +189,7 @@ const DuplicateReview = (props: DuplicateReviewProps): React.ReactNode => {
       return;
     }
 
+    // Put the row back in its original place in the file.
     setFilteredTransactions((previous) => {
       const restoredIndex = props.importedTransactions.findIndex(
         (transaction) => transaction.uid === uid,

@@ -42,6 +42,7 @@ export const getDefaultAction = (): IRuleParameterEdit => {
   };
 };
 
+// An action's value is always a string, so its tags are saved as a JSON list.
 export const serializeActionTags = (tags: string[]): string =>
   JSON.stringify(getTrimmedUniqueTags(tags));
 
@@ -81,6 +82,7 @@ export const getFormattedValue = (
     case "merchant":
       return value;
     case "amount":
+      // Show formulas such as "amount * 2" as they are.
       if (!isNumericLiteral(value) || !Number.isFinite(Number(value))) {
         return value;
       }

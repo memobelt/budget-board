@@ -6,6 +6,9 @@ using Microsoft.Extensions.Localization;
 
 namespace BudgetBoard.Service.Helpers;
 
+/// <summary>
+/// Checks a rule's actions before it is saved or run, so the user hears about mistakes right away.
+/// </summary>
 internal static class AutomaticRuleActionValidator
 {
     internal static bool IsTagOperator(string actionOperator)
@@ -69,6 +72,7 @@ internal static class AutomaticRuleActionValidator
                     throw InvalidCombination(action, responseLocalizer);
                 }
 
+                // Throws if the tags are invalid. The result itself isn't needed here.
                 ParseTags(action, responseLocalizer);
                 continue;
             }
@@ -116,6 +120,9 @@ internal static class AutomaticRuleActionValidator
         }
     }
 
+    /// <summary>
+    /// Reads an action's tags, which are saved as a JSON list such as ["food", "trip"].
+    /// </summary>
     internal static IReadOnlyList<string> ParseTags(
         IRuleParameterRequest action,
         IStringLocalizer<ResponseStrings> responseLocalizer

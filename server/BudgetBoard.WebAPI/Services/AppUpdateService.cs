@@ -9,6 +9,10 @@ using Microsoft.Extensions.Localization;
 
 namespace BudgetBoard.WebAPI.Services;
 
+/// <summary>
+/// Looks up the latest version on GitHub: the newest release for the stable channel, or the last
+/// successful build of the main branch for the dev channel.
+/// </summary>
 public sealed class AppUpdateService(
     IHttpClientFactory httpClientFactory,
     IMemoryCache cache,
@@ -33,6 +37,7 @@ public sealed class AppUpdateService(
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase
     );
 
+    // Let one request per channel ask GitHub, while any others wait and use its result.
     private readonly SemaphoreSlim _stableRefreshLock = new(1, 1);
     private readonly SemaphoreSlim _devRefreshLock = new(1, 1);
 
@@ -61,12 +66,14 @@ public sealed class AppUpdateService(
         await refreshLock.WaitAsync(cancellationToken);
         try
         {
+            // Another request may have filled the cache while this one was waiting.
             if (cache.TryGetValue(cacheKey, out cachedUpdate))
             {
                 return cachedUpdate?.Response;
             }
 
             var response = await FetchLatestAsync(normalizedChannel, cancellationToken);
+            // Remember failures too, but for less time, so we don't ask GitHub on every request.
             cache.Set(
                 cacheKey,
                 new CachedUpdate(response),

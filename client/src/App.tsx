@@ -83,6 +83,7 @@ const renderNotification = (notification: NotificationData) => {
     icon,
     withCloseButton,
     allowClose,
+    // Mantine's own settings. Taken out here so they aren't passed on below.
     autoClose: _autoClose,
     position: _position,
     priority: _priority,
@@ -136,6 +137,7 @@ const theme = createTheme({
   },
 });
 
+// Turns the design system's colors into CSS variables for light and dark mode.
 const resolver: CSSVariablesResolver = () => ({
   variables: {},
   light: {
@@ -181,6 +183,8 @@ const resolver: CSSVariablesResolver = () => ({
 });
 
 const queryClient = new QueryClient({
+  // Shows an error for any query that fails. A query can turn this off with
+  // meta: { skipGlobalErrorToast: true }.
   queryCache: new QueryCache({
     onError: (error, query) => {
       if (
@@ -198,6 +202,7 @@ const queryClient = new QueryClient({
   }),
   defaultOptions: {
     queries: {
+      // Reuse loaded data for 30 seconds before requesting it again.
       staleTime: 30000,
     },
   },

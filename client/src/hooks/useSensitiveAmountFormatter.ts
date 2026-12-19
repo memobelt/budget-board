@@ -5,6 +5,10 @@ import { useLocale } from "~/providers/LocaleProvider/LocaleProvider";
 import { usePrivacyMode } from "~/providers/PrivacyModeProvider/PrivacyModeProvider";
 import { useUserSettings } from "~/providers/UserSettingsProvider/UserSettingsProvider";
 
+/**
+ * Formats amounts with the user's currency and language settings, and hides
+ * them in privacy mode. Use this for any amount on screen.
+ */
 export const useSensitiveAmountFormatter = (): ((
   amount: number,
   signDisplay?: SignDisplay,

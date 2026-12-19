@@ -51,6 +51,8 @@ public class UserSettingsService(
             throw new BudgetBoardServiceException(responseLocalizer["UserSettingsNotFoundError"]);
         }
 
+        // Each one does nothing if its setting wasn't sent or didn't change, and throws if it's
+        // invalid.
         HandleCurrencyChange();
         HandleDecimalPlacesChange();
         HandleLanguageChange();
@@ -252,6 +254,7 @@ public class UserSettingsService(
             }
             else
             {
+                // Built-in types can't be turned back on while a custom type has the same name.
                 var hasConflictingCustomAccountTypes = userData.AccountTypes.Any(cat =>
                     builtInTypeValues.Contains(cat.Value.ToLowerInvariant())
                 );

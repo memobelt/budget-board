@@ -6,6 +6,8 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 const configDirectory = path.dirname(fileURLToPath(import.meta.url));
+// Puts the page's background colors into index.html, so it doesn't flash in the
+// wrong color before the app has loaded.
 const budgetBoardPageColorsPlugin = {
   name: "budget-board-page-colors",
   transformIndexHtml(html: string) {
@@ -31,6 +33,8 @@ export default defineConfig({
           "react-dom": "ReactDOM",
         },
         manualChunks(id) {
+          // Keep this in a file of its own, because nginx-substitute.sh looks
+          // for it by name to fill in the settings when the container starts.
           if (/projectEnvVariables.ts/.test(id)) {
             return "projectEnvVariables";
           }

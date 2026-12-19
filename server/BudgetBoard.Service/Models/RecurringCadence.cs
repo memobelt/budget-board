@@ -13,18 +13,31 @@ public static class RecurringCadenceUnitValues
     public const string Year = "Year";
 }
 
+/// <summary>
+/// How to read a cadence's interval N: "Interval" is every N units (every 2 weeks), and "PerUnit"
+/// is N times per unit (2 times a week).
+/// </summary>
 public static class RecurringCadenceModeValues
 {
     public const string Interval = "Interval";
     public const string PerUnit = "PerUnit";
 }
 
+/// <summary>
+/// How often a recurring rule repeats. Saved as JSON in the rule's Cadence column.
+/// </summary>
 public sealed class RecurringCadence
 {
+    /// <summary>
+    /// The version of this JSON format. Only 1 exists so far.
+    /// </summary>
     public int Version { get; set; }
     public string? Unit { get; set; }
     public int Interval { get; set; }
 
+    /// <summary>
+    /// One of <see cref="RecurringCadenceModeValues"/>. Null means Interval.
+    /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Mode { get; set; }
 }
@@ -45,6 +58,7 @@ public static class RecurringCadenceSerializer
     )
     {
         PropertyNameCaseInsensitive = true,
+        // Reject properties we don't know instead of silently dropping them.
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
 
@@ -129,6 +143,7 @@ public static class RecurringCadenceSerializer
             );
         if (mode == RecurringCadenceModeValues.PerUnit)
         {
+            // At most once a day, so the limit is the number of days in the unit.
             var maximumOccurrences = GetCanonicalUnit(cadence.Unit) switch
             {
                 RecurringCadenceUnitValues.Day => 1,
@@ -155,6 +170,10 @@ public static class RecurringCadenceSerializer
             Interval = 1,
         };
 
+    /// <summary>
+    /// Validates the cadence and returns it in the form it's saved in: with consistent casing, and
+    /// without a mode when it's the default Interval.
+    /// </summary>
     private static RecurringCadence Normalize(
         RecurringCadence? cadence,
         IStringLocalizer<ResponseStrings> responseLocalizer

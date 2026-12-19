@@ -1,6 +1,7 @@
 import { convertNumberToCurrency, SignDisplay } from "./currency";
 
 export const privacyModeStorageKey = "budgetBoardPrivacyMode";
+// Shown instead of amounts while privacy mode is on.
 export const maskedAmountText = "••••";
 
 export const formatSensitiveAmount = (
@@ -35,6 +36,8 @@ export const formatSensitiveText = (
   return text;
 };
 
+// Browsers can block localStorage, which makes using it throw. Privacy mode
+// then still works, but isn't remembered.
 export const getStoredPrivacyMode = (): boolean => {
   if (typeof window === "undefined") {
     return false;

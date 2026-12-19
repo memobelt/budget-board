@@ -3,6 +3,9 @@ using System.Text.Json.Serialization;
 
 namespace BudgetBoard.Service.Helpers;
 
+/// <summary>
+/// Reads IDs that LunchFlow may send as numbers into our string properties.
+/// </summary>
 public class NumberToStringConverter : JsonConverter<string>
 {
     public override string Read(

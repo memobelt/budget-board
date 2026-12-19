@@ -19,11 +19,16 @@ public static class Helpers
         return errorObjectResult;
     }
 
+    /// <summary>
+    /// The address the user sees. Behind a reverse proxy the request itself has an internal
+    /// address, so the X-Forwarded headers set by the proxy come first.
+    /// </summary>
     public static HostString GetHostString(HttpRequest request)
     {
         var host = GetHost(request);
         var port = GetPort(request);
 
+        // The proxy didn't send a port.
         if (port == -1)
         {
             return new HostString(host);

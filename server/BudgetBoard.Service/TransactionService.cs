@@ -97,6 +97,7 @@ public class TransactionService(
 
         void UpdateBalancesForNewTransaction(Account account, ITransactionCreateRequest transaction)
         {
+            // A balance is the account's total on a date, so it changes from this date onwards.
             CreateBalanceForDateIfNotExists(account, transaction.Date);
 
             var affectedBalances = account.Balances.Where(b => b.Date >= transaction.Date).ToList();
@@ -202,6 +203,8 @@ public class TransactionService(
             var finalDate = request.Date ?? originalDate;
 
             var linkedTransaction = GetLinkedTransaction(transaction);
+            // Linked transactions are the two sides of one transfer, so their amounts must stay
+            // opposite.
             if (
                 linkedTransaction != null
                 && request.Amount.HasValue
@@ -221,6 +224,7 @@ public class TransactionService(
             {
                 transaction.Date = finalDate;
             }
+            // IsSpecified separates "not sent" (keep the value) from "sent as null" (clear it).
             if (request.Category.IsSpecified)
             {
                 transaction.Category = request.Category.Value;
@@ -258,6 +262,7 @@ public class TransactionService(
 
             if (transaction.Account!.Source == AccountSource.Manual)
             {
+                // Undo the old amount and date, then apply the new ones.
                 SubtractAmountFromBalances(transaction, originalAmount, originalDate);
                 CreateBalanceForDateIfNotExists(transaction.Account, finalDate);
                 AddAmountToBalances(transaction, finalAmount, finalDate);
@@ -294,6 +299,7 @@ public class TransactionService(
                 linksToRemove.Add(linkedTransactionLink);
             }
 
+            // Only mark it as deleted: it can then be restored, and syncs won't add it again.
             transaction.Deleted = nowProvider.UtcNow;
             transaction.Category = null;
             transaction.Subcategory = null;
@@ -358,6 +364,7 @@ public class TransactionService(
             throw new BudgetBoardServiceException(responseLocalizer["TransactionLinkedSplitError"]);
         }
 
+        // Compare sizes, because expenses are negative.
         if (Math.Abs(transaction.Amount) <= Math.Abs(transactionSplitRequest.Amount))
         {
             logger.LogError("{LogMessage}", logLocalizer["TransactionSplitInvalidAmountLog"]);
@@ -366,6 +373,7 @@ public class TransactionService(
             );
         }
 
+        // Don't save yet (deferSave), so the reduced original and the new part are saved together.
         await UpdateTransactionsAsync(
             userGuid,
             new TransactionUpdateRequest[]
@@ -425,6 +433,8 @@ public class TransactionService(
             return [];
         }
 
+        // Look for the other side of a transfer: the opposite amount, in another account, at around
+        // the same date.
         var boundedDateWindow = Math.Clamp(dateWindowDays, 0, 365);
         var earliestDate = transaction.Date.AddDays(-boundedDateWindow);
         var latestDate = transaction.Date.AddDays(boundedDateWindow);
@@ -515,6 +525,7 @@ public class TransactionService(
             targetTransaction.Subcategory
         );
 
+        // Banks can post the two sides on different days, so give both the earlier date.
         var linkDate =
             sourceTransaction.Date <= targetTransaction.Date
                 ? sourceTransaction.Date
@@ -540,6 +551,7 @@ public class TransactionService(
         }
         catch (DbUpdateException exception)
         {
+            // Another request linked one of these first, and the unique indexes rejected this one.
             throw new BudgetBoardServiceException(
                 responseLocalizer["TransactionAlreadyLinkedError"],
                 exception
@@ -599,6 +611,7 @@ public class TransactionService(
                 : link.SourceTransactionID
         );
 
+        // The in-memory database used in tests doesn't support ExecuteDeleteAsync.
         if (userDataContext.Database.IsRelational())
         {
             await userDataContext
@@ -625,6 +638,8 @@ public class TransactionService(
         linkedTransaction.SourceTransactionLink = null;
         linkedTransaction.TargetTransactionLink = null;
 
+        // The link is already gone from the database, so stop tracking it. Otherwise a later save
+        // would try to delete it again.
         foreach (var entry in userDataContext.ChangeTracker.Entries<TransactionLink>())
         {
             entry.State = EntityState.Detached;
@@ -654,6 +669,7 @@ public class TransactionService(
 
         foreach (var transaction in request.Transactions)
         {
+            // Skip rows that an earlier run of the same import job already added.
             if (transaction.ID is Guid transactionID && !transactionIds.Add(transactionID))
             {
                 continue;
@@ -789,6 +805,8 @@ public class TransactionService(
                     .ThenInclude(a => a.Transactions.Where(t => ids.Contains(t.ID)))
                     .ThenInclude(t => t.TransactionTags)
                     .ThenInclude(transactionTag => transactionTag.Tag)
+                    // Each Include follows one path, so every branch starts again from the
+                    // accounts. The filters above still apply.
                     .Include(u => u.Accounts)
                     .ThenInclude(a => a.Transactions)
                     .ThenInclude(t => t.SourceTransactionLink)
@@ -869,6 +887,9 @@ public class TransactionService(
         return transaction.SourceTransactionLink ?? transaction.TargetTransactionLink;
     }
 
+    /// <summary>
+    /// The other side of the transfer, whichever side this transaction is.
+    /// </summary>
     private static Transaction? GetLinkedTransaction(Transaction transaction)
     {
         return transaction.SourceTransactionLink?.TargetTransaction
@@ -925,6 +946,10 @@ public class TransactionService(
         balancesAfterDate.ToList().ForEach(balance => balance.Amount += amount);
     }
 
+    /// <summary>
+    /// Makes sure the account has a balance on the date, copying the last one before it. The caller
+    /// then adds the transaction's amount.
+    /// </summary>
     private void CreateBalanceForDateIfNotExists(Account account, DateOnly date)
     {
         var existingBalance = account.Balances.FirstOrDefault(b => b.Date == date);
@@ -942,6 +967,7 @@ public class TransactionService(
                 AccountID = account.ID,
             };
 
+            // EF also adds it to account.Balances, because the account is already being tracked.
             userDataContext.Balances.Add(newBalance);
         }
     }

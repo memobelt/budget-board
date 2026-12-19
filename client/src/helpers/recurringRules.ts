@@ -12,6 +12,7 @@ import {
 
 const PREVIEW_OCCURRENCE_COUNT = 6;
 
+// The older format was a single word. Maps each one to the current format.
 const LEGACY_CADENCE_MAP: Record<string, IRecurringCadence> = {
   weekly: { version: 1, unit: RecurringCadenceUnits.Week, interval: 1 },
   biweekly: { version: 1, unit: RecurringCadenceUnits.Week, interval: 2 },
@@ -24,6 +25,7 @@ const createUnsupportedRecurringCadence = (): IRecurringCadence => ({
   unsupported: true,
 });
 
+/** Builds a cadence. The default mode is left out, as the server does. */
 export const createRecurringCadence = (
   unit: RecurringCadenceUnit,
   interval: number,
@@ -35,6 +37,11 @@ export const createRecurringCadence = (
   ...(mode === RecurringCadenceModes.PerUnit ? { mode } : {}),
 });
 
+/**
+ * The most times per unit a "per unit" cadence allows (once a day), or
+ * undefined when there's no limit. Keep in sync with the server's
+ * RecurringCadence.cs.
+ */
 export const getRecurringCadenceIntervalMaximum = (
   unit: RecurringCadenceUnit,
   mode: RecurringCadenceMode,
@@ -55,6 +62,10 @@ export const getRecurringCadenceIntervalMaximum = (
   }
 };
 
+/**
+ * Reads a cadence from an object, a JSON string or the older single word. One
+ * that can't be read is marked as unsupported, so it doesn't break the page.
+ */
 export const normalizeRecurringCadence = (
   cadence: unknown,
 ): IRecurringCadence => {
@@ -148,6 +159,11 @@ export const getRecurringCadenceLabel = (
   });
 };
 
+/**
+ * The first few dates from the start date, as a preview in the rule form. The
+ * server works out the real ones (RecurringRuleOccurrenceCalculator.cs) using
+ * the same maths, so change both together.
+ */
 export const getUpcomingRecurringDates = (
   cadence: IRecurringCadence,
   startDate: string,
@@ -194,6 +210,7 @@ export const getUpcomingRecurringDates = (
         }
       });
 
+      // Once a period goes past the end date, all later ones do too.
       const lastCandidate = candidates[candidates.length - 1];
       if (!lastCandidate || lastCandidate.isAfter(end, "day")) {
         break;
@@ -218,6 +235,11 @@ export const getUpcomingRecurringDates = (
   return dates;
 };
 
+/**
+ * The dates of a "per unit" cadence (e.g. 2 times a month) within one day,
+ * week, month or year, spread evenly. Period 0 is the one containing the start
+ * date.
+ */
 const getPerUnitPeriodOccurrences = (
   cadence: IRecurringCadence,
   start: Dayjs,
@@ -287,6 +309,9 @@ const getRecurringOccurrence = (
     case RecurringCadenceUnits.Week:
       return start.add(occurrenceIndex * cadence.interval * 7, "day");
     case RecurringCadenceUnits.Month: {
+      // Always count from the start date. Adding a month to the previous date
+      // instead would turn the 31st into the 28th in February and keep it
+      // there.
       const monthIndex =
         start.year() * 12 + start.month() + occurrenceIndex * cadence.interval;
       const year = Math.floor(monthIndex / 12);
@@ -304,6 +329,10 @@ const getRecurringOccurrence = (
   }
 };
 
+/**
+ * Totals the expected amounts by lowercase category name. An amount counts
+ * towards both its category and its subcategory.
+ */
 export const buildCategoryToRecurringForecastTotalMap = (
   occurrences: Pick<
     IRecurringForecastOccurrence,

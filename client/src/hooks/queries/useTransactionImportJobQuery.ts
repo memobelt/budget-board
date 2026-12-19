@@ -3,6 +3,7 @@ import { transactionImportJobQueryKey } from "~/helpers/requests";
 import { ITransactionImportJobResponse } from "~/models/transaction";
 import { useAuth } from "~/providers/AuthProvider/AuthProvider";
 
+// Once a job has one of these, it's finished and won't change anymore.
 export const transactionImportJobTerminalStatuses = [
   "Completed",
   "CompletedWithErrors",
@@ -24,6 +25,7 @@ export const useTransactionImportJobQuery = (jobId: string | null) => {
       ).data as ITransactionImportJobResponse,
     enabled: jobId !== null,
     refetchInterval: (query) => {
+      // Ask for the progress every second until the job is finished.
       const status = query.state.data?.status;
       return status &&
         transactionImportJobTerminalStatuses.includes(

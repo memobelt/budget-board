@@ -71,6 +71,10 @@ function getSourceParamValues(
   };
 }
 
+/**
+ * The part of a formula the user is typing, e.g. the metric. "query" is what
+ * they have typed of that part so far.
+ */
 type FormulaStage =
   | { kind: "source"; query: string }
   | { kind: "metric"; source: string; query: string }
@@ -137,6 +141,10 @@ interface ActiveFormulaMatch {
   query: string;
 }
 
+/**
+ * Works out the stage from the text between the "@" and the cursor. Returns
+ * null when the formula is already complete.
+ */
 function parseFormulaStage(partial: string): FormulaStage | null {
   if (!partial.startsWith("@")) {
     return null;
@@ -189,6 +197,10 @@ function parseFormulaStage(partial: string): FormulaStage | null {
   return null;
 }
 
+/**
+ * Suggests how to continue. "insert" holds the whole formula up to that point,
+ * because it replaces everything from the "@".
+ */
 function getFormulaSuggestions(
   stage: FormulaStage | null,
   sourceParamValues: Record<string, Record<string, string[]>>,
@@ -355,6 +367,7 @@ function getFormulaSuggestions(
   }
 }
 
+/** Finds the formula being typed: the one at the last "@" before the cursor. */
 function getActiveFormulaMatch(
   value: string,
   cursorPosition: number | null,
@@ -473,6 +486,7 @@ const FormulaTextInput = ({
 
     onChange(nextValue);
 
+    // Wait until the new text is shown, then put the cursor right after it.
     requestAnimationFrame(() => {
       inputRef.current?.focus();
       const nextCursorPosition = match.start + suggestion.length;
@@ -516,6 +530,8 @@ const FormulaTextInput = ({
             syncActiveFormula(event.currentTarget.value);
           }}
           onBlur={() => {
+            // Clicking a suggestion also causes a blur, so let the click go
+            // first.
             window.setTimeout(() => {
               combobox.closeDropdown();
             }, 0);

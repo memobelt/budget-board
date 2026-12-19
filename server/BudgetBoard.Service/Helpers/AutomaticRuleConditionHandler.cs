@@ -7,6 +7,9 @@ using Microsoft.Extensions.Localization;
 
 namespace BudgetBoard.Service.Helpers;
 
+/// <summary>
+/// Filters transactions by one condition of an automatic rule, e.g. "merchant contains Amazon".
+/// </summary>
 internal static class AutomaticRuleConditionHandler
 {
     internal static IEnumerable<Transaction> FilterOnCondition(
@@ -216,6 +219,8 @@ internal static class AutomaticRuleConditionHandler
             )
         )
         {
+            // Transactions store the parent and the subcategory separately, so compare the right
+            // one.
             if (TransactionCategoriesHelpers.GetIsParentCategory(condition.Value, allCategories))
             {
                 return transactions.Where(t =>
@@ -385,6 +390,7 @@ internal static class AutomaticRuleConditionHandler
         IStringLocalizer<ResponseStrings> responseLocalizer
     )
     {
+        // The value is a comma-separated list, because a rule can apply to several accounts.
         var accountIds = new HashSet<Guid>();
         foreach (
             var part in condition.Value.Split(

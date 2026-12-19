@@ -17,6 +17,8 @@ import {
 } from "~/hooks/queries/useTransactionImportJobQuery";
 import { useCancelTransactionImportJobMutation } from "~/hooks/mutations/transactions/useCancelTransactionImportJobMutation";
 
+// The server runs the import, so its ID is kept in localStorage to keep showing
+// the progress after the page is reloaded.
 const transactionImportJobStorageKey = "budget-board:transaction-import-job";
 
 interface TransactionImportJobContextValue {
@@ -60,13 +62,16 @@ export const TransactionImportJobProvider = ({
     ITransactionImportJobResponse | undefined
   >();
   const cancelImportMutation = useCancelTransactionImportJobMutation();
+  // The last job whose result was shown, so it isn't shown twice.
   const handledJobId = React.useRef<string | null>(null);
+  // Lets code that had to wait check whether the job has changed since.
   const activeJobIdRef = React.useRef(activeJobId);
   const importJobQuery = useTransactionImportJobQuery(activeJobId);
 
   activeJobIdRef.current = activeJobId;
 
   React.useEffect(() => {
+    // The server doesn't know this job (anymore), so stop asking for it.
     const error = importJobQuery.error as AxiosError | null;
     if (!importJobQuery.isError || error?.response?.status !== 404) {
       return;
@@ -90,12 +95,15 @@ export const TransactionImportJobProvider = ({
 
     handledJobId.current = importJob.id;
 
+    // The import changed all of these, so load them again before saying it's
+    // done.
     void Promise.all([
       queryClient.invalidateQueries({ queryKey: [transactionsQueryKey] }),
       queryClient.invalidateQueries({ queryKey: [balancesQueryKey] }),
       queryClient.invalidateQueries({ queryKey: [accountsQueryKey] }),
       queryClient.invalidateQueries({ queryKey: [institutionsQueryKey] }),
     ]).then(() => {
+      // Another import was started in the meantime.
       if (activeJobIdRef.current !== importJob.id) {
         return;
       }

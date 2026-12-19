@@ -6,6 +6,10 @@ using Microsoft.Extensions.Localization;
 
 namespace BudgetBoard.Service.Helpers;
 
+/// <summary>
+/// Carries out an automatic rule's action (set a field, add or remove tags, or delete) on the
+/// transactions that met its conditions. The methods return how many transactions they changed.
+/// </summary>
 internal static class AutomaticRuleActionHandler
 {
     internal static async Task<int> ApplyActionToTransactions(
@@ -242,6 +246,8 @@ internal static class AutomaticRuleActionHandler
         var updateRequests = new List<ITransactionUpdateRequest>();
         foreach (var transaction in transactions)
         {
+            // A rule holds a single category name, which may be a subcategory. Look up its parent
+            // too.
             var updateRequest = new TransactionUpdateRequest(transaction);
             (updateRequest.Category, updateRequest.Subcategory) =
                 TransactionCategoriesHelpers.GetFullCategory(newCategory, allCategories);

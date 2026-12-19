@@ -6,11 +6,15 @@ using Npgsql;
 
 namespace BudgetBoard.WebAPI.Services;
 
+/// <summary>
+/// Updates the database to the latest version when the server starts.
+/// </summary>
 public sealed class DatabaseMigrationRunner(
     ILogger<DatabaseMigrationRunner> logger,
     IStringLocalizer<LogStrings> logLocalizer
 )
 {
+    // PostgreSQL's error code for a wrong password.
     private const string InvalidPasswordSqlState = "28P01";
 
     public async Task<bool> RunAsync(
@@ -53,6 +57,7 @@ public sealed class DatabaseMigrationRunner(
 
     private static bool IsInvalidPasswordException(Exception exception)
     {
+        // The PostgreSQL error may be wrapped in other exceptions, so check each level.
         for (var current = exception; current is not null; current = current.InnerException)
         {
             if (current is PostgresException { SqlState: InvalidPasswordSqlState })

@@ -2,6 +2,9 @@ using System.Globalization;
 
 namespace BudgetBoard.Service.Helpers;
 
+/// <summary>
+/// Why a formula was rejected, so the user can be shown a specific message.
+/// </summary>
 internal enum AmountExpressionError
 {
     Invalid,
@@ -14,6 +17,9 @@ internal sealed class AmountExpressionException(AmountExpressionError error) : E
     internal AmountExpressionError Error { get; } = error;
 }
 
+/// <summary>
+/// A parsed formula such as "amount * -1". Parse it once, then evaluate it for each transaction.
+/// </summary>
 internal sealed class AmountExpression
 {
     private readonly AmountExpressionParser.Node root;
@@ -29,8 +35,18 @@ internal sealed class AmountExpression
     }
 }
 
+/// <summary>
+/// Parses the formula of an automatic rule's "set amount" action, e.g. "(amount + 5) * 2", into a
+/// tree of nodes that can be evaluated.
+///
+/// This is a recursive descent parser: each method handles one level of precedence and calls the
+/// next one for anything that binds tighter. From loosest to tightest:
+/// ParseExpression (+ -), ParseTerm (* /), ParseUnary (a leading sign), and ParsePrimary (a number,
+/// "amount" or parentheses).
+/// </summary>
 internal static class AmountExpressionParser
 {
+    // Nested parentheses mean nested method calls, so limit how much a user can enter.
     private const int MaximumExpressionLength = 256;
     private const int MaximumTokenCount = 128;
 
@@ -56,10 +72,17 @@ internal static class AmountExpressionParser
         }
     }
 
+    /// <summary>
+    /// One part of the formula: a number, "amount", or an operation on other nodes.
+    /// </summary>
     internal abstract class Node
     {
         internal abstract decimal Evaluate(decimal amount);
 
+        /// <summary>
+        /// Gets the node's value if it doesn't use "amount", so it's the same for every
+        /// transaction.
+        /// </summary>
         internal abstract bool TryGetConstant(out decimal value);
     }
 
@@ -81,6 +104,7 @@ internal static class AmountExpressionParser
         {
             var result = ParseExpression();
             SkipWhitespace();
+            // Anything left over means this isn't one complete formula, e.g. "amount 5".
             if (position != expression.Length)
             {
                 throw new AmountExpressionException(AmountExpressionError.Invalid);
@@ -95,11 +119,13 @@ internal static class AmountExpressionParser
             while (true)
             {
                 SkipWhitespace();
+                // Adding to "result" from left to right makes "10 - 4 - 3" mean "(10 - 4) - 3".
                 if (!TryConsume('+') && !TryConsume('-'))
                 {
                     return result;
                 }
 
+                // TryConsume has already moved past the operator, so look one character back.
                 var operation =
                     expression[position - 1] == '+'
                         ? BinaryOperation.Add
@@ -186,6 +212,7 @@ internal static class AmountExpressionParser
             }
 
             var literal = expression[start..position];
+            // Only digits and a dot get this far, so this fails only when the number is too large.
             if (
                 !decimal.TryParse(
                     literal,
@@ -323,6 +350,8 @@ internal static class AmountExpressionParser
             this.left = left;
             this.right = right;
 
+            // Catches "amount / 0" while parsing, so it's rejected when the rule is saved. Dividing
+            // by something that uses "amount" can only be checked when the rule runs.
             if (
                 operation == BinaryOperation.Divide
                 && right.TryGetConstant(out var divisor)
@@ -360,6 +389,7 @@ internal static class AmountExpressionParser
                 return false;
             }
 
+            // Neither side uses "amount", so it doesn't matter which amount is passed in.
             constant = Evaluate(0);
             return true;
         }

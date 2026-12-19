@@ -8,6 +8,9 @@ namespace BudgetBoard.Service.Helpers;
 
 public static class SyncHelpers
 {
+    /// <summary>
+    /// An error as a resource key with its parameters, which the calling service translates.
+    /// </summary>
     public readonly struct SyncBalanceError()
     {
         public string ErrorKey { get; init; } = string.Empty;

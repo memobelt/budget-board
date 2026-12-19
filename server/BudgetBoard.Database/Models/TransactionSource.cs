@@ -1,5 +1,8 @@
 namespace BudgetBoard.Database.Models;
 
+/// <summary>
+/// Where a transaction came from: entered or imported by the user, or synced by a provider.
+/// </summary>
 public static class TransactionSource
 {
     public const string Manual = "Manual";

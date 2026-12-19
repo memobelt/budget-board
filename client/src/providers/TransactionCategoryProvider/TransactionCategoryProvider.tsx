@@ -32,6 +32,7 @@ export const TransactionCategoryProvider = (
 ) => {
   const transactionCategoriesQuery = useTransactionCategoriesQuery();
 
+  // Built-in categories aren't in the database, so they all have the empty ID.
   const customTransactionCategories = React.useMemo(
     () =>
       transactionCategoriesQuery.data

@@ -5,6 +5,9 @@ using Microsoft.Extensions.Localization;
 
 namespace BudgetBoard.WebAPI.Utils;
 
+/// <summary>
+/// Also accepts a JSON number where a string is expected.
+/// </summary>
 public class FlexibleStringConverter(IStringLocalizer<ApiResponseStrings> localizer)
     : JsonConverter<string>
 {

@@ -1,5 +1,8 @@
 ﻿namespace BudgetBoard.Service.Helpers;
 
+/// <summary>
+/// Gives the current time. Use this instead of DateTime.Now, so tests can choose the date.
+/// </summary>
 public interface INowProvider
 {
     DateTime Now { get; }
