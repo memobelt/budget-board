@@ -5,6 +5,8 @@ namespace BudgetBoard.Service.Helpers;
 /// <summary>
 /// A lock per widget. A widget's configuration is one JSON string that is rewritten as a whole, so
 /// this makes edits to the same widget take turns. It only works within one server process.
+/// Take the lock before loading the widget. Otherwise an edit that had to wait still has the old
+/// configuration, and undoes the other edit when it saves.
 /// </summary>
 public static class NetWorthWidgetConfigurationLock
 {

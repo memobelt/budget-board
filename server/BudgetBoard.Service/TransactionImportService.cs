@@ -190,13 +190,15 @@ public class TransactionImportService(
 
             var transactions = request.Transactions.ToList();
             var errors = new List<string>();
+            // Totals for this run. They replace the job's old counts, because a job that runs again
+            // starts from the first row.
+            var succeededCount = 0;
+            var failedCount = 0;
             for (var offset = 0; offset < transactions.Count; offset += BatchSize)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var batch = transactions.Skip(offset).Take(BatchSize).ToList();
-                var succeededCount = 0;
-                var failedCount = 0;
 
                 try
                 {
@@ -208,7 +210,7 @@ public class TransactionImportService(
                             AccountNameToIDMap = request.AccountNameToIDMap,
                         }
                     );
-                    succeededCount = batch.Count;
+                    succeededCount += batch.Count;
                 }
                 catch (Exception batchException)
                 {
@@ -328,8 +330,8 @@ public class TransactionImportService(
         }
 
         job.ProcessedCount = processedCount;
-        job.SucceededCount += succeededCount;
-        job.FailedCount += failedCount;
+        job.SucceededCount = succeededCount;
+        job.FailedCount = failedCount;
         job.ErrorMessage = errors.Count == 0 ? null : string.Join(" ", errors);
         job.LastHeartbeatAt = nowProvider.UtcNow;
         job.LeaseExpiresAt = job.LastHeartbeatAt.Value.Add(JobLeaseDuration);

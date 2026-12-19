@@ -414,7 +414,7 @@ public class GoalService(
             // The initial amount is the account balance at the time the goal was created.
             // If a user wishes to include the starting balance in the goal,
             // the initial amount will be set to zero.
-            amountLeft = goal.Amount - goal.InitialAmount - totalBalance;
+            amountLeft = goal.Amount - (totalBalance - goal.InitialAmount);
         }
 
         var numberOfMonthsLeftWithoutInterest = Math.Ceiling(
@@ -446,13 +446,13 @@ public class GoalService(
                 else
                 {
                     // Saving up: the number of months until the balance and the contributions, both
-                    // earning interest, reach the goal.
+                    // earning interest, reach the balance needed for the goal.
                     numberOfMonthsLeftWithInterest = Math.Ceiling(
                         Math.Log(
                             (double)(
                                 (
                                     (goal.MonthlyContribution ?? 0)
-                                    + monthlyInterestRate * goal.Amount
+                                    + monthlyInterestRate * (totalBalance + amountLeft)
                                 )
                                 / (
                                     (goal.MonthlyContribution ?? 0)
@@ -542,13 +542,13 @@ public class GoalService(
                 }
                 else
                 {
-                    // Saving up: how much to add each month so that, with interest, the balance
-                    // reaches the goal in time.
+                    // Saving up: how much to add each month so that, with interest, the accounts
+                    // reach the balance needed for the goal in time.
                     monthlyPaymentsWithInterest =
                         (
                             monthlyInterestRate
                             * (
-                                goal.Amount
+                                (totalBalance + amountLeft)
                                 - totalBalance
                                     * (decimal)
                                         Math.Pow(

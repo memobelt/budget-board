@@ -24,6 +24,9 @@ public class NetWorthWidgetLineService(
         INetWorthWidgetLineCreateRequest request
     )
     {
+        using var configurationLock = await NetWorthWidgetConfigurationLock.AcquireLockAsync(
+            request.WidgetSettingsId
+        );
         var userData = await GetCurrentUserAsync(userGuid);
         var widgetSettings = NetWorthWidgetSettingsHelpers.GetWidgetSettingsById(
             userData,
@@ -31,9 +34,6 @@ public class NetWorthWidgetLineService(
             logger,
             logLocalizer,
             responseLocalizer
-        );
-        using var configurationLock = await NetWorthWidgetConfigurationLock.AcquireLockAsync(
-            request.WidgetSettingsId
         );
         var configuration = NetWorthWidgetSettingsHelpers.GetNetWorthWidgetConfiguration(
             widgetSettings,
@@ -69,6 +69,9 @@ public class NetWorthWidgetLineService(
         INetWorthWidgetLineUpdateRequest request
     )
     {
+        using var configurationLock = await NetWorthWidgetConfigurationLock.AcquireLockAsync(
+            request.WidgetSettingsId
+        );
         var userData = await GetCurrentUserAsync(userGuid);
         var widgetSettings = NetWorthWidgetSettingsHelpers.GetWidgetSettingsById(
             userData,
@@ -76,9 +79,6 @@ public class NetWorthWidgetLineService(
             logger,
             logLocalizer,
             responseLocalizer
-        );
-        using var configurationLock = await NetWorthWidgetConfigurationLock.AcquireLockAsync(
-            request.WidgetSettingsId
         );
         var configuration = NetWorthWidgetSettingsHelpers.GetNetWorthWidgetConfiguration(
             widgetSettings,
@@ -100,6 +100,9 @@ public class NetWorthWidgetLineService(
         Guid lineId
     )
     {
+        using var configurationLock = await NetWorthWidgetConfigurationLock.AcquireLockAsync(
+            widgetSettingsId
+        );
         var userData = await GetCurrentUserAsync(userGuid);
         var widgetSettings = NetWorthWidgetSettingsHelpers.GetWidgetSettingsById(
             userData,
@@ -107,9 +110,6 @@ public class NetWorthWidgetLineService(
             logger,
             logLocalizer,
             responseLocalizer
-        );
-        using var configurationLock = await NetWorthWidgetConfigurationLock.AcquireLockAsync(
-            widgetSettingsId
         );
         var configuration = NetWorthWidgetSettingsHelpers.GetNetWorthWidgetConfiguration(
             widgetSettings,
@@ -143,6 +143,9 @@ public class NetWorthWidgetLineService(
         INetWorthWidgetLineReorderRequest request
     )
     {
+        using var configurationLock = await NetWorthWidgetConfigurationLock.AcquireLockAsync(
+            request.WidgetSettingsId
+        );
         var userData = await GetCurrentUserAsync(userGuid);
         var widgetSettings = NetWorthWidgetSettingsHelpers.GetWidgetSettingsById(
             userData,
@@ -150,9 +153,6 @@ public class NetWorthWidgetLineService(
             logger,
             logLocalizer,
             responseLocalizer
-        );
-        using var configurationLock = await NetWorthWidgetConfigurationLock.AcquireLockAsync(
-            request.WidgetSettingsId
         );
         var configuration = NetWorthWidgetSettingsHelpers.GetNetWorthWidgetConfiguration(
             widgetSettings,

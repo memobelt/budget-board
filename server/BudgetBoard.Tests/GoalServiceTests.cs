@@ -506,6 +506,9 @@ public class GoalServiceTests
     [InlineData(-54080, -60000, 0, true, 33)]
     [InlineData(32000, 0, 600000, false, 190)]
     [InlineData(32000, 0, 600000, true, 47)]
+    // The 10,000 already there doesn't count, so the account has to reach 60,000.
+    [InlineData(30000, 10000, 50000, false, 10)]
+    [InlineData(30000, 10000, 50000, true, 7)]
     public async Task ReadGoalsAsync_WhenNoCompleteDate_ShouldEstimateCompleteDate(
         int balance,
         int goalInitialAmount,
@@ -573,6 +576,9 @@ public class GoalServiceTests
     [InlineData(-54080, -60000, 0, true, 2390)]
     [InlineData(32000, 0, 600000, false, 9466)]
     [InlineData(32000, 0, 600000, true, 1106)]
+    // The 20,000 already there doesn't count, so the account has to reach 620,000.
+    [InlineData(32000, 20000, 600000, false, 9800)]
+    [InlineData(32000, 20000, 600000, true, 1191)]
     public async Task ReadGoalsAsync_WhenNoMonthlyContribution_ShouldEstimateMonthlyContribution(
         int balance,
         int goalInitialAmount,

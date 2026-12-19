@@ -447,6 +447,32 @@ public class TransactionImportServiceTests
     }
 
     [Fact]
+    public async Task ProcessNextAsync_WhenExpiredJobRunsAgain_ShouldNotCountRowsTwice()
+    {
+        var helper = new TestHelper();
+        var now = new DateTime(2026, 8, 16, 12, 0, 0, DateTimeKind.Utc);
+        var service = CreateService(helper, CreateNowProvider(now).Object);
+        var job = AddJob(helper, CreateTransactions(101));
+        // The server stopped after the first batch of 100 rows.
+        job.Status = TransactionImportJobStatuses.Running;
+        job.AttemptCount = 1;
+        job.ProcessedCount = 100;
+        job.SucceededCount = 99;
+        job.FailedCount = 1;
+        job.LeaseExpiresAt = now.AddMinutes(-1);
+        await helper.UserDataContext.SaveChangesAsync();
+
+        await service.ProcessNextAsync(CancellationToken.None);
+
+        var completedJob = await helper.UserDataContext.TransactionImportJobs.FindAsync(job.ID);
+        completedJob!.Status.Should().Be(TransactionImportJobStatuses.Completed);
+        completedJob.AttemptCount.Should().Be(2);
+        completedJob.ProcessedCount.Should().Be(101);
+        completedJob.SucceededCount.Should().Be(101);
+        completedJob.FailedCount.Should().Be(0);
+    }
+
+    [Fact]
     public async Task ProcessNextAsync_ShouldFinalizeExpiredCancelledJobs()
     {
         var helper = new TestHelper();

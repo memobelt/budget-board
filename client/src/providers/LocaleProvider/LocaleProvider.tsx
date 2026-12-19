@@ -16,6 +16,13 @@ const localeMap: Record<string, string> = {
   ru: "ru",
 };
 
+/**
+ * Finds the dayjs name for a language. Browsers often add a region, such as
+ * "de-de", so this also tries the language on its own, as the translations do.
+ */
+const getDayjsLocale = (language: string = ""): string =>
+  localeMap[language] ?? localeMap[language.split("-")[0] ?? ""] ?? "en";
+
 export interface LocaleContextValue {
   dayjs: typeof dayjs;
   dayjsLocale: string;
@@ -70,12 +77,11 @@ export const LocaleProvider = ({
 
   // Update dayjs locale whenever i18n language changes
   React.useEffect(() => {
-    const dayjsLocale = localeMap[i18n.language] || "en";
-    dayjs.locale(dayjsLocale);
+    dayjs.locale(getDayjsLocale(i18n.language));
   }, [i18n.language]);
 
   const localeValue: LocaleContextValue = React.useMemo(() => {
-    const dayjsLocale = localeMap[i18n.language] || "en";
+    const dayjsLocale = getDayjsLocale(i18n.language);
     const userDateFormat = userSettingsQuery.data?.dateFormat;
 
     // If user has custom format, use it; otherwise use locale's default "L"

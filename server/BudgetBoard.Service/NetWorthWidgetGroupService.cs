@@ -24,6 +24,9 @@ public class NetWorthWidgetGroupService(
         INetWorthWidgetGroupCreateRequest request
     )
     {
+        using var configurationLock = await NetWorthWidgetConfigurationLock.AcquireLockAsync(
+            request.WidgetSettingsId
+        );
         var userData = await GetCurrentUserAsync(userGuid);
         var widgetSettings = NetWorthWidgetSettingsHelpers.GetWidgetSettingsById(
             userData,
@@ -31,9 +34,6 @@ public class NetWorthWidgetGroupService(
             logger,
             logLocalizer,
             responseLocalizer
-        );
-        using var configurationLock = await NetWorthWidgetConfigurationLock.AcquireLockAsync(
-            request.WidgetSettingsId
         );
         var configuration = NetWorthWidgetSettingsHelpers.GetNetWorthWidgetConfiguration(
             widgetSettings,
@@ -55,6 +55,9 @@ public class NetWorthWidgetGroupService(
         INetWorthWidgetGroupReorderRequest request
     )
     {
+        using var configurationLock = await NetWorthWidgetConfigurationLock.AcquireLockAsync(
+            request.WidgetSettingsId
+        );
         var userData = await GetCurrentUserAsync(userGuid);
         var widgetSettings = NetWorthWidgetSettingsHelpers.GetWidgetSettingsById(
             userData,
@@ -62,9 +65,6 @@ public class NetWorthWidgetGroupService(
             logger,
             logLocalizer,
             responseLocalizer
-        );
-        using var configurationLock = await NetWorthWidgetConfigurationLock.AcquireLockAsync(
-            request.WidgetSettingsId
         );
         var configuration = NetWorthWidgetSettingsHelpers.GetNetWorthWidgetConfiguration(
             widgetSettings,

@@ -70,13 +70,14 @@ const RecurringRuleForm = (props: RecurringRuleFormProps): React.ReactNode => {
       sourceRule?.merchantName ?? sourceTransaction?.merchantName ?? "",
   });
   // Holds the most specific category. It's split into a category and
-  // subcategory when the form is submitted.
+  // subcategory when the form is submitted. An empty subcategory means there is
+  // none, so this uses || to fall back to the category.
   const categoryField = useField<string>({
     initialValue:
-      sourceRule?.subcategory ??
-      sourceRule?.category ??
-      sourceTransaction?.subcategory ??
-      sourceTransaction?.category ??
+      sourceRule?.subcategory ||
+      sourceRule?.category ||
+      sourceTransaction?.subcategory ||
+      sourceTransaction?.category ||
       "",
   });
   const cadenceUnitField = useField<RecurringCadenceUnit>({

@@ -15,6 +15,8 @@ internal class TestHelper
 
     private static readonly ApplicationUserFaker _applicationUserFaker = new();
 
+    private readonly DbContextOptions<UserDataContext> _dbContextOptions;
+
     public TestHelper()
     {
         var builder = new DbContextOptionsBuilder<UserDataContext>();
@@ -22,8 +24,8 @@ internal class TestHelper
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .AddInterceptors(new StringSanitizationInterceptor());
 
-        var dbContextOptions = builder.Options;
-        UserDataContext = new UserDataContext(dbContextOptions);
+        _dbContextOptions = builder.Options;
+        UserDataContext = CreateContext();
         // Delete existing db before creating a new one
         UserDataContext.Database.EnsureDeleted();
         UserDataContext.Database.EnsureCreated();
@@ -32,6 +34,11 @@ internal class TestHelper
         UserDataContext.Users.Add(demoUser);
         UserDataContext.SaveChanges();
     }
+
+    /// <summary>
+    /// Opens another context on the same database, as a separate request would.
+    /// </summary>
+    public UserDataContext CreateContext() => new(_dbContextOptions);
 
     public static IStringLocalizer<T> CreateMockLocalizer<T>()
     {
